@@ -74,7 +74,7 @@ fun CleanerScreen() {
             if (personal > 0) "\n\n$personal of these may be personal files." else "", "Delete", true, { ask = false }) { Model.delete(chosen) }
     }
     Page("Cleaner", back = false) {
-        item { AccessCard(Access.ALL_FILES, tick) }
+        listOf(Access.ALL_FILES).filterNot { it.granted() }.forEach { a -> item { AccessCard(a, tick) } }
         st.done?.let { d ->
             item { NeonCard(glow = true) { Title("${d.bytes.asBytes()} freed"); Body("${d.deleted} items deleted" + if (d.failed.isEmpty()) "." else ", ${d.failed.size} skipped because they changed or are protected.") } }
         }

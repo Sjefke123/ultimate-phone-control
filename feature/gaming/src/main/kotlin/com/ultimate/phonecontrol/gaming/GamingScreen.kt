@@ -67,9 +67,7 @@ fun GamingScreen() {
                 }
             }
         }
-        item { AccessCard(Access.USAGE, tick) }
-        item { AccessCard(Access.OVERLAY, tick) }
-        item { AccessCard(Access.DND, tick) }
+        listOf(Access.USAGE, Access.OVERLAY, Access.DND).filterNot { it.granted() }.forEach { a -> item { AccessCard(a, tick) } }
         item {
             NeonCard {
                 Toggle("Detect games automatically", "Applies the profile when you open a game. Shows a permanent notification and uses some battery.", watching, Access.USAGE.granted() || watching) { if (it) GameService.watch(c) else GameService.stop(c) }

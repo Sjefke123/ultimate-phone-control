@@ -71,7 +71,7 @@ fun FilesScreen() {
     name?.let { (f, t) -> AlertDialog({ name = null }, containerColor = androidx.compose.ui.graphics.Color(0xFF0A100E), title = { Text(if (f == null) "New folder" else "Rename", color = Neon.text) }, text = { OutlinedTextField(t, { name = f to it }, singleLine = true) },
         confirmButton = { TextButton({ name = null; val to = File(dir, t.trim()); work("Save") { !to.exists() && if (f == null) to.mkdir() else f.renameTo(to) } }, enabled = t.isNotBlank() && '/' !in t && t.trim() !in setOf(".", "..")) { Text("Save") } }, dismissButton = { TextButton({ name = null }) { Text("Cancel") } }) }
     Page("Files", actions = { IconButton({ name = null to "" }) { Icon(Icons.Rounded.CreateNewFolder, "New folder", tint = Neon.text) } }) {
-        item { AccessCard(Access.ALL_FILES, tick) }
+        listOf(Access.ALL_FILES).filterNot { it.granted() }.forEach { a -> item { AccessCard(a, tick) } }
         item { Body(path.removePrefix(root.path).ifEmpty { "Internal storage" }) }
         clip?.let { (f, move) -> item { NeonCard(glow = true) { Body("${if (move) "Move" else "Copy"} ${f.name} to this folder?"); Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             NeonButton("Paste", enabled = !busy) {
@@ -112,7 +112,7 @@ fun ScreenshotsScreen() {
     }
     if (ask) Confirm("Delete ${pick.size} screenshots?", "This cannot be undone.", "Delete", true, { ask = false }) { val p = pick; pick = emptySet(); scope.launch { withContext(Dispatchers.IO) { val gone = p.filter { it.delete() }; android.media.MediaScannerConnection.scanFile(c, gone.map { it.path }.toTypedArray(), null, null) }; n++ } }
     Page("Screenshots") {
-        item { AccessCard(Access.ALL_FILES, tick) }
+        listOf(Access.ALL_FILES).filterNot { it.granted() }.forEach { a -> item { AccessCard(a, tick) } }
         val s = shots
         if (s == null) { item { Loading("Searching") }; return@Page }
         if (s.isEmpty()) item { NeonCard { Body("No screenshots found in the default folders.") } }

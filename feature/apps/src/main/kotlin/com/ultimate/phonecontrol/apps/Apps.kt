@@ -55,7 +55,7 @@ fun AppsScreen() {
         }.let { l -> when (sort) { Sort.NAME -> l; Sort.SIZE -> l.sortedByDescending { it.totalBytes }; Sort.CACHE -> l.sortedByDescending { it.cacheBytes }; Sort.LAST -> l.sortedBy { it.lastUsed ?: 0 }; Sort.TIME -> l.sortedByDescending { it.weekMs } } }
     }
     Page("Apps", back = false) {
-        item { AccessCard(Access.USAGE, tick) }
+        listOf(Access.USAGE).filterNot { it.granted() }.forEach { a -> item { AccessCard(a, tick) } }
         item { OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth(), placeholder = { Text("Search by name or package") }, leadingIcon = { Icon(Icons.Rounded.Search, null) }, singleLine = true, shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)) }
         item { Chips(Filter.entries, filter, { it.t }) { filter = it } }
         item { Chips(Sort.entries, sort, { it.t }) { sort = it } }

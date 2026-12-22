@@ -82,22 +82,25 @@ class GameService : Service() {
 
     private suspend fun loop() {
         var tick = 0
-        var away = 0
+        var awaySince = 0L
+        val power = getSystemService(android.os.PowerManager::class.java)
         while (scope.isActive) {
             val s = live.value
             if (s == null) {
                 val req = requested
                 val found = req ?: if (watch) detect() else null
                 requested = null
-                if (found != null) { begin(found, launched = req != null); away = 0 }
+                if (found != null) { begin(found, launched = req != null); awaySince = 0L }
                 else if (!watch) { stopSelf(); return }
-                else { delay(4000); continue }
+                else { delay(if (power.isInteractive) 4000 else 20_000); continue }
             } else {
                 measure(s, tick++)
-                // A session ends when another app is in front for more than 30 seconds.
+                // A session ends when another app is in front, or the screen is off, for more than 30 seconds.
                 val fg = lastForeground(s.start)
-                away = if (fg != null && fg != s.pkg && fg != packageName) away + 1 else 0
-                if (away > 30) { end(); if (!watch) { stopSelf(); return } }
+                val away = !power.isInteractive || (fg != null && fg != s.pkg && fg != packageName)
+                val now = System.currentTimeMillis()
+                awaySince = if (!away) 0L else if (awaySince == 0L) now else awaySince
+                if (away && now - awaySince > 30_000) { end(); if (!watch) { stopSelf(); return } }
             }
             delay(1000)
         }

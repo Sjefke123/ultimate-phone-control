@@ -52,7 +52,7 @@ fun SettingsScreen() {
     Page("Settings center") {
         item { OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth(), placeholder = { Text("Search for a setting") }, leadingIcon = { Icon(Icons.Rounded.Search, null) }, singleLine = true, shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)) }
         if (q.isBlank()) {
-            item { AccessCard(Access.WRITE_SETTINGS, tick) }
+            listOf(Access.WRITE_SETTINGS).filterNot { it.granted() }.forEach { a -> item { AccessCard(a, tick) } }
             out?.let { o -> item { NeonCard(glow = true) { OutcomeRow(o) } } }
             item { Head("Adjust directly") }
             item {

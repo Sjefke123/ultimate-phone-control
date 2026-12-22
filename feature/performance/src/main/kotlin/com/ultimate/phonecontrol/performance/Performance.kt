@@ -62,7 +62,7 @@ fun PerformanceScreen() {
             }
         }
         item { NeonCard { Title("Temperature"); KeyValue("Battery", "${s.battery.tempC} °C"); KeyValue("Thermal status", DeviceInfo.thermalLabel(s.thermal)); if (RedMagic.detected) GhostButton("Control the fan") { nav("redmagic") } } }
-        item { AccessCard(Access.USAGE, tick) }
+        listOf(Access.USAGE).filterNot { it.granted() }.forEach { a -> item { AccessCard(a, tick) } }
         apps?.let { list ->
             val top = list.filter { it.weekMs > 60_000 }.sortedByDescending { it.weekMs }.take(8)
             if (top.isNotEmpty()) { item { Head("Most used, 7 days") }; item { NeonCard { top.forEach { r -> RowItem(r.label, r.weekMs.asDuration()) { nav("app/${r.pkg}") } } } } }

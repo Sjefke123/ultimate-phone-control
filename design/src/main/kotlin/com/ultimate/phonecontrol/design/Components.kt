@@ -163,7 +163,8 @@ fun RowItem(title: String, sub: String = "", icon: ImageVector? = null, tint: Co
 
 @Composable
 fun Toggle(title: String, sub: String = "", checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) =
-    RowItem(title, sub, trailing = { Switch(checked, onChange, enabled = enabled, modifier = Modifier.semantics { contentDescription = title }) })
+    RowItem(title, sub, trailing = { Switch(checked, onChange, enabled = enabled, modifier = Modifier.semantics { contentDescription = title }) },
+        onClick = if (enabled) ({ onChange(!checked) }) else null)
 
 /** Row of choices; scrolls horizontally when it does not fit. */
 @Composable
