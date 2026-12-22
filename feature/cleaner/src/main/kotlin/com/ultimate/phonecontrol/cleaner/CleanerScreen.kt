@@ -41,7 +41,7 @@ private object Model {
                 val r = Cleaner().scan(Core.prefs.get(Prefs.LARGE_MB)) { n -> st.update { it.copy(count = n) } }
                 st.value = St(result = r, picked = r.safeItems.map { it.file.path }.toSet(), done = keepDone)
             } catch (e: kotlinx.coroutines.CancellationException) { st.value = St(); throw e }
-            catch (e: Exception) { st.value = St(error = e.message ?: "Scan mislukt") }
+            catch (e: Exception) { st.value = St(error = e.message ?: "Scan failed") }
         }
     }
     fun stop() { job?.cancel() }
@@ -56,7 +56,7 @@ fun CleanerScreen() {
     val tick = rememberResumeTick()
     val st by Model.st.collectAsStateWithLifecycle()
     val large by Core.prefs.flow(Prefs.LARGE_MB).collectAsStateWithLifecycle(100)
-    val scope = rememberCoroutineScope()
+    val scope = Core.actions
     val c = LocalContext.current
     val a = LocalAccent.current
     val nav = LocalNav.current
@@ -70,26 +70,26 @@ fun CleanerScreen() {
     if (ask) {
         val safe = st.result?.safeItems?.map { it.file.path }?.toSet().orEmpty()
         val personal = chosen.count { it.file.path !in safe }
-        Confirm("${chosen.size} items definitief verwijderen?", "Dit maakt ${chosen.sumOf { it.size }.asBytes()} vrij en kan niet ongedaan worden gemaakt." +
-            if (personal > 0) "\n\n$personal hiervan kunnen persoonlijke bestanden zijn." else "", "Verwijderen", true, { ask = false }) { Model.delete(chosen) }
+        Confirm("Permanently delete ${chosen.size} items?", "This frees ${chosen.sumOf { it.size }.asBytes()} and cannot be undone." +
+            if (personal > 0) "\n\n$personal of these may be personal files." else "", "Delete", true, { ask = false }) { Model.delete(chosen) }
     }
     Page("Cleaner", back = false) {
         item { AccessCard(Access.ALL_FILES, tick) }
         st.done?.let { d ->
-            item { NeonCard(glow = true) { Title("${d.bytes.asBytes()} vrijgemaakt"); Body("${d.deleted} items verwijderd" + if (d.failed.isEmpty()) "." else ", ${d.failed.size} overgeslagen omdat ze gewijzigd of beveiligd zijn.") } }
+            item { NeonCard(glow = true) { Title("${d.bytes.asBytes()} freed"); Body("${d.deleted} items deleted" + if (d.failed.isEmpty()) "." else ", ${d.failed.size} skipped because they changed or are protected.") } }
         }
-        st.error?.let { item { NeonCard { Body("Scan mislukt: $it", color = Neon.bad) } } }
+        st.error?.let { item { NeonCard { Body("Scan failed: $it", color = Neon.bad) } } }
         if (st.scanning || st.deleting) item {
-            Loading(if (st.deleting) "Verwijderen" else "${st.count} bestanden bekeken")
-            if (st.scanning) TextButton({ Model.stop() }) { Text("Stoppen") }
+            Loading(if (st.deleting) "Deleting" else "${st.count} files checked")
+            if (st.scanning) TextButton({ Model.stop() }) { Text("Stop") }
         }
         val r = st.result
         if (r == null && !st.scanning) {
             item {
                 NeonCard {
-                    Title("Opslag scannen")
-                    Body("De scan zoekt rommel, duplicaten, grote bestanden, oude downloads, APK's en lege mappen. Je bekijkt alles voordat er iets weggaat.", Modifier.padding(vertical = 8.dp))
-                    NeonButton("Scan starten", Modifier.fillMaxWidth(), access, Icons.Rounded.Search) { Model.scan() }
+                    Title("Scanning storage")
+                    Body("The scan looks for junk, duplicates, large files, old downloads, APKs and empty folders. You review everything before anything is deleted.", Modifier.padding(vertical = 8.dp))
+                    NeonButton("Start scan", Modifier.fillMaxWidth(), access, Icons.Rounded.Search) { Model.scan() }
                 }
             }
         }
@@ -98,15 +98,15 @@ fun CleanerScreen() {
                 val cs = listOf(a.main, a.second, a.third, Neon.warn, Neon.bad, Color(0xFF7FE0D0), Color(0xFF8A9A93))
                 val total = r.byType.values.sum().coerceAtLeast(1)
                 NeonCard {
-                    Title("${r.files} bestanden, ${r.byType.values.sum().asBytes()}")
+                    Title("${r.files} files, ${r.byType.values.sum().asBytes()}")
                     Spacer(Modifier.height(10.dp))
                     StackedBar(r.byType.values.mapIndexed { i, v -> v.toFloat() / total to cs[i % cs.size] })
                     Spacer(Modifier.height(8.dp))
                     r.byType.entries.forEachIndexed { i, (k, v) -> Legend(k, v, cs[i % cs.size]) }
-                    if (r.denied > 0) Body("${r.denied} mappen waren niet leesbaar.")
+                    if (r.denied > 0) Body("${r.denied} folders were not readable.")
                 }
             }
-            if (r.items.isEmpty()) item { NeonCard { Body("Niets gevonden om op te ruimen.") } }
+            if (r.items.isEmpty()) item { NeonCard { Body("Nothing found to clean up.") } }
             r.items.forEach { (junk, items) ->
                 item(key = junk.name) {
                     val n = items.count { it.file.path in st.picked }
@@ -117,28 +117,28 @@ fun CleanerScreen() {
                                 Title("${junk.title} (${items.size})")
                                 Body("${items.sumOf { it.size }.asBytes()}. ${junk.hint}.")
                             }
-                            Icon(if (open == junk) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, if (open == junk) "Inklappen" else "Uitklappen", tint = Neon.dim)
+                            Icon(if (open == junk) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, if (open == junk) "Collapse" else "Expand", tint = Neon.dim)
                         }
                     }
                 }
                 if (open == junk) items(items, { junk.name + it.file.path }) { FileRow(it, it.file.path in st.picked) { on -> flip(listOf(it), on) } }
             }
             item {
-                NeonButton(if (chosen.isEmpty()) "Niets geselecteerd" else "Verwijder ${chosen.size} items (${chosen.sumOf { it.size }.asBytes()})", Modifier.fillMaxWidth(), chosen.isNotEmpty() && !st.deleting, Icons.Rounded.Delete) { ask = true }
+                NeonButton(if (chosen.isEmpty()) "Nothing selected" else "Delete ${chosen.size} items (${chosen.sumOf { it.size }.asBytes()})", Modifier.fillMaxWidth(), chosen.isNotEmpty() && !st.deleting, Icons.Rounded.Delete) { ask = true }
                 Spacer(Modifier.height(8.dp))
-                GhostButton("Opnieuw scannen", Modifier.fillMaxWidth()) { Model.scan() }
+                GhostButton("Scan again", Modifier.fillMaxWidth()) { Model.scan() }
             }
         }
-        item { Head("Grens voor grote bestanden") }
+        item { Head("Limit for large files") }
         item { Chips(listOf(50, 100, 250, 500, 1000), large, { "$it MB" }) { scope.launch { Core.prefs.set(Prefs.LARGE_MB, it) } } }
-        item { Head("Meer ruimte vrijmaken") }
+        item { Head("Free up more space") }
         item {
             NeonCard {
-                RowItem("Caches van alle apps", "Android wist ze zelf; vereist Shizuku of root", Icons.Rounded.CleaningServices) {
+                RowItem("Caches of all apps", "Android clears them itself; requires Shizuku or root", Icons.Rounded.CleaningServices) {
                     scope.launch { val o = Optimizer.trimCaches(); if (o.status == Status.NEEDS_ACCESS) nav("advanced") else c.toast("${o.label}: ${o.detail}") }
                 }
-                RowItem("Grootste apps", "Opslag per app bekijken", Icons.Rounded.Apps) { nav("apps") }
-                RowItem("Opslag volgens Android", "Officieel opslagscherm", Icons.Rounded.Storage) { c.openSettings(android.provider.Settings.ACTION_INTERNAL_STORAGE_SETTINGS) }
+                RowItem("Largest apps", "View storage per app", Icons.Rounded.Apps) { nav("apps") }
+                RowItem("Storage according to Android", "Official storage screen", Icons.Rounded.Storage) { c.openSettings(android.provider.Settings.ACTION_INTERNAL_STORAGE_SETTINGS) }
             }
         }
     }
@@ -156,7 +156,7 @@ private fun FileRow(it: JunkItem, on: Boolean, change: (Boolean) -> Unit) {
                 color = Neon.dim, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (it.note.isNotEmpty()) Text(it.note, color = Neon.warn, style = MaterialTheme.typography.bodySmall)
         }
-        if (!it.dir) IconButton({ c.openFile(it.file) }) { Icon(Icons.AutoMirrored.Rounded.OpenInNew, "${it.file.name} openen", tint = Neon.dim) }
+        if (!it.dir) IconButton({ c.openFile(it.file) }) { Icon(Icons.AutoMirrored.Rounded.OpenInNew, "Open ${it.file.name}", tint = Neon.dim) }
     }
 }
 
@@ -166,7 +166,7 @@ private fun android.content.Context.openFile(f: java.io.File) {
         val mime = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(f.extension.lowercase()) ?: "*/*"
         openFirst(Intent(Intent.ACTION_VIEW).setDataAndType(u, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
     }.getOrDefault(false)
-    if (!ok) toast("Geen app gevonden om dit bestand te openen")
+    if (!ok) toast("No app found to open this file")
 }
 
 @Composable

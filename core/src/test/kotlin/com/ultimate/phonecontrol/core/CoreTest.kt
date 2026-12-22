@@ -30,42 +30,42 @@ class CoreTest {
     private fun f(path: String, text: String = "x", age: Long = 0) = File(tmp.root, path).apply { parentFile!!.mkdirs(); writeText(text); setLastModified(now - age * day) }
     private fun scan() = runBlocking { Cleaner(tmp.root, now).scan(1) }
 
-    @Test fun `persoonlijke bestanden worden nooit voorgeselecteerd`() {
-        f("DCIM/foto.jpg", "a".repeat(70_000), 900); f("DCIM/kopie.jpg", "a".repeat(70_000), 10)
-        f("Download/oud.pdf", age = 200); f("Download/app.apk"); f("Documents/groot.zip", "z".repeat(1_100_000))
+    @Test fun `personal files are never preselected`() {
+        f("DCIM/photo.jpg", "a".repeat(70_000), 900); f("DCIM/copy.jpg", "a".repeat(70_000), 10)
+        f("Download/old.pdf", age = 200); f("Download/app.apk"); f("Documents/large.zip", "z".repeat(1_100_000))
         f("Muziek/cache/tmp.bin"); f("Download/half.crdownload", age = 30); f("Download/nieuw.tmp", age = 1)
         val r = scan()
         assertEquals(setOf("tmp.bin", "half.crdownload"), r.safeItems.map { it.file.name }.toSet())
-        assertEquals(listOf("kopie.jpg"), r.items[Junk.DUPLICATE]!!.map { it.file.name })
+        assertEquals(listOf("copy.jpg"), r.items[Junk.DUPLICATE]!!.map { it.file.name })
         assertEquals("app.apk", r.items[Junk.APK]!!.single().file.name)
-        assertEquals("groot.zip", r.items[Junk.LARGE]!!.single().file.name)
-        assertTrue(r.items[Junk.OLD_DOWNLOAD]!!.any { it.file.name == "oud.pdf" })
-        assertEquals("foto.jpg", r.items[Junk.OLD_MEDIA]!!.single().file.name)
+        assertEquals("large.zip", r.items[Junk.LARGE]!!.single().file.name)
+        assertTrue(r.items[Junk.OLD_DOWNLOAD]!!.any { it.file.name == "old.pdf" })
+        assertEquals("photo.jpg", r.items[Junk.OLD_MEDIA]!!.single().file.name)
     }
 
-    @Test fun `appmappen en hoofdmappen blijven staan, geneste lege mappen gaan weg`() {
-        f("Android/data/x/cache/a.tmp", age = 99); File(tmp.root, "Pictures").mkdirs(); File(tmp.root, "Oud/a/b").mkdirs()
+    @Test fun `app and top-level folders stay, nested empty folders go`() {
+        f("Android/data/x/cache/a.tmp", age = 99); File(tmp.root, "Pictures").mkdirs(); File(tmp.root, "Old/a/b").mkdirs()
         val r = scan()
         assertEquals(setOf("a", "b"), r.items[Junk.EMPTY]!!.map { it.file.name }.toSet())
         val d = runBlocking { Cleaner(tmp.root, now).delete(r.safeItems) }
         assertEquals(2, d.deleted)
-        assertTrue(File(tmp.root, "Pictures").exists() && File(tmp.root, "Oud").exists() && File(tmp.root, "Android/data/x/cache/a.tmp").exists())
+        assertTrue(File(tmp.root, "Pictures").exists() && File(tmp.root, "Old").exists() && File(tmp.root, "Android/data/x/cache/a.tmp").exists())
     }
 
-    @Test fun `gewijzigde bestanden en paden buiten de opslag worden niet verwijderd`() {
+    @Test fun `changed files and paths outside storage are not deleted`() {
         val a = f("x/cache/a"); val r = scan(); a.writeText("intussen veranderd")
         val outside = File.createTempFile("buiten", ".txt")
         val d = runBlocking { Cleaner(tmp.root, now).delete(r.safeItems + JunkItem(outside, outside.length(), outside.lastModified())) }
         assertEquals(0, d.deleted); assertTrue(a.exists() && outside.exists()); outside.delete()
     }
 
-    @Test fun `symlinks worden niet gevolgd`() {
+    @Test fun `symlinks are not followed`() {
         val doel = File.createTempFile("doel", ".tmp").apply { setLastModified(now - 99 * day) }
         File(tmp.root, "cache").mkdirs(); java.nio.file.Files.createSymbolicLink(File(tmp.root, "cache/link.tmp").toPath(), doel.toPath())
         assertTrue(scan().safeItems.isEmpty()); doel.delete()
     }
 
-    @Test fun `preset toepassen, transacties en herstel`() = runBlocking {
+    @Test fun `preset apply, transactions and restore`() = runBlocking {
         ShadowSettings.setCanDrawOverlays(false)
         org.robolectric.Shadows.shadowOf(Core.app as Application)
         ShadowSettings.ShadowSystem.reset()
@@ -82,16 +82,16 @@ class CoreTest {
         assertEquals(old, SystemControl.read(Knob.SYNC)); assertEquals("{}", Core.prefs.get(Prefs.BASELINE))
     }
 
-    @Test fun `alle presets zijn geldig en uniek`() {
+    @Test fun `all presets are valid and unique`() {
         assertEquals(Presets.all.size, Presets.all.map { it.id }.toSet().size)
         for (p in Presets.all) for ((k, v) in p.values) assertTrue("${p.id} $k=$v", v in k.range)
         for (p in Presets.performance + Presets.redmagic.take(4)) assertNotEquals(p.id, 1, p.values[Knob.BATTERY_SAVER])
         assertTrue(Presets.battery.size >= 16)
     }
 
-    @Test fun `import weigert onzin en onmogelijke waarden`() = runBlocking {
-        assertTrue(runCatching { Backup.import("geen json") }.isFailure)
-        assertTrue(runCatching { Backup.import("""{"app":"iets anders","format":1}""") }.isFailure)
+    @Test fun `import rejects nonsense and impossible values`() = runBlocking {
+        assertTrue(runCatching { Backup.import("not json") }.isFailure)
+        assertTrue(runCatching { Backup.import("""{"app":"something else","format":1}""") }.isFailure)
         val p = Preset.fromJson("""{"id":"c","name":"n","values":{"BRIGHTNESS":900,"TIMEOUT":30,"BESTAAT_NIET":1}}""")
         assertEquals(mapOf(Knob.TIMEOUT to 30), p.values)
         Core.prefs.set(Prefs.ACTIONS, OneClick.defaults)
@@ -100,7 +100,7 @@ class CoreTest {
         Backup.undoImport(); assertEquals(OneClick.defaults, Core.prefs.get(Prefs.ACTIONS))
     }
 
-    @Test fun `beeldtijden en lagen lezen`() {
+    @Test fun `reads frame times and layers`() {
         val vsync = 16_666_667L
         val out = "16666667\n" + (1..100L).joinToString("\n") { "${it * vsync}\t${it * vsync + if (it > 50) vsync else 0}\t${it * vsync}" } + "\n0\t${Long.MAX_VALUE}\t0"
         val s = Frames.stats(Frames.parse(out))!!
@@ -109,20 +109,20 @@ class CoreTest {
         assertEquals("SurfaceView[a.b/a.b.M](BLAST)#7", Frames.pickLayer("a.b/a.b.M#1\nRequestedLayerState{SurfaceView[a.b/a.b.M](BLAST)#7 parentId=5}\nc.d/x", "a.b"))
     }
 
-    @Test fun `verbetering alleen bij gescheiden metingen`() {
+    @Test fun `improvement only with separated measurements`() {
         fun b(x: Float) = Bench(x, x, x, x, x)
         assertTrue(Benchmark.compare(listOf(b(100f), b(104f), b(102f)), listOf(b(103f), b(105f), b(101f))).all { it.verdict == Verdict.NONE })
         assertTrue(Benchmark.compare(listOf(b(100f), b(101f), b(102f)), listOf(b(120f), b(121f), b(119f))).all { it.verdict == Verdict.BETTER })
     }
 
-    @Test fun `profielen en tijdvensters`() {
+    @Test fun `profiles and time windows`() {
         assertEquals("redmagic", DeviceProfiles.match("nubia", "nubia", "NX799J").id); assertEquals("pixel", DeviceProfiles.match("Google", "google", "Pixel 9").id)
         assertEquals("poco", DeviceProfiles.match("Xiaomi", "POCO", "x").id); assertEquals("generic", DeviceProfiles.match("Nokia", "nokia", "x").id)
         assertTrue(Automation.inWindow(1400, 1320, 420) && Automation.inWindow(10, 1320, 420)); assertFalse(Automation.inWindow(600, 1320, 420))
         assertEquals(75, DeviceInfo.loadPercent(0, 0, 100, 25)); assertEquals("'a'\\''b'", Shell.quote("a'b"))
     }
 
-    @Test fun `rapport overleeft opslaan`() {
+    @Test fun `report survives saving`() {
         val r = Report(1, 80, 90, 1, 2, 3, 4, listOf(Finding("a", "b", "c", 2)), listOf(Outcome("x", Status.NEEDS_ACCESS, "y", Access.SHELL)))
         assertEquals(r, Report.fromJson(r.toJson()))
     }

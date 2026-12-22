@@ -13,7 +13,7 @@ import androidx.compose.ui.unit.sp
 
 enum class Accent(val title: String, val main: Color, val second: Color, val third: Color) {
     EMERALD("Emerald", Color(0xFF00FF88), Color(0xFF29B6FF), Color(0xFFA66BFF)),
-    ICE("IJsblauw", Color(0xFF4FE3FF), Color(0xFF5B8CFF), Color(0xFF00FFB2)),
+    ICE("Ice blue", Color(0xFF4FE3FF), Color(0xFF5B8CFF), Color(0xFF00FFB2)),
     VIOLET("Violet", Color(0xFFC08BFF), Color(0xFFFF6BD6), Color(0xFF5CC8FF)),
     AMBER("Amber", Color(0xFFFFB938), Color(0xFFFF6B4A), Color(0xFFFFE27A)),
     CRIMSON("Crimson", Color(0xFFFF6277), Color(0xFFFF9A4A), Color(0xFFB57BFF)),

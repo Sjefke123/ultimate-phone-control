@@ -10,16 +10,16 @@ import java.io.File
 import java.nio.file.Files
 import java.security.MessageDigest
 
-/** safe = mag vooraf aangevinkt staan. Persoonlijke bestanden zijn dat nooit. */
+/** safe = may be preselected. Personal files never are. */
 enum class Junk(val title: String, val hint: String, val safe: Boolean) {
-    TEMP("Tijdelijke bestanden", "Afgebroken downloads en .tmp-bestanden ouder dan 7 dagen", true),
-    CACHE("Cachebestanden", "Bestanden in cachemappen op gedeelde opslag", true),
-    EMPTY("Lege mappen", "Mappen zonder inhoud", true),
-    APK("APK-bestanden", "Installatiebestanden", false),
-    DUPLICATE("Duplicaten", "Exact dezelfde inhoud (SHA-256); de oudste blijft buiten de lijst", false),
-    LARGE("Grote bestanden", "Groter dan de ingestelde grens", false),
-    OLD_DOWNLOAD("Oude downloads", "Ouder dan 90 dagen in de map Download", false),
-    OLD_MEDIA("Oude media", "Foto's, video's en audio die een jaar niet gewijzigd zijn", false),
+    TEMP("Temporary files", "Aborted downloads and .tmp files older than 7 days", true),
+    CACHE("Cache files", "Files in cache folders on shared storage", true),
+    EMPTY("Empty folders", "Folders without content", true),
+    APK("APK files", "Installation files", false),
+    DUPLICATE("Duplicates", "Exactly the same content (SHA-256); the oldest copy is not listed", false),
+    LARGE("Large files", "Larger than the chosen limit", false),
+    OLD_DOWNLOAD("Old downloads", "Older than 90 days in the Download folder", false),
+    OLD_MEDIA("Old media", "Photos, videos and audio not modified for a year", false),
 }
 
 data class JunkItem(val file: File, val size: Long, val modified: Long, val dir: Boolean = false, val note: String = "")
@@ -46,7 +46,7 @@ class Cleaner(private val root: File = Environment.getExternalStorageDirectory()
         var denied = 0
         val ctx = currentCoroutineContext()
 
-        /** Geeft true als de map (recursief) geen bestanden bevat. */
+        /** Returns true if the folder (recursively) contains no files. */
         fun walk(d: File, depth: Int, inCache: Boolean): Boolean {
             ctx.ensureActive()
             val kids = d.listFiles() ?: run { denied++; return false }
@@ -54,7 +54,7 @@ class Cleaner(private val root: File = Environment.getExternalStorageDirectory()
             for (f in kids) {
                 if (Files.isSymbolicLink(f.toPath())) { empty = false; continue }
                 if (f.isDirectory) {
-                    // Privémappen van apps en systeemmappen blijven onaangeraakt.
+                    // Private app folders and system folders are left alone.
                     if (depth == 0 && f.name == "Android") { empty = false; continue }
                     val e = walk(f, depth + 1, inCache || f.name.lowercase() in cacheDirs)
                     if (e && depth > 0) found[Junk.EMPTY]!! += JunkItem(f, 0, f.lastModified(), dir = true)
@@ -66,8 +66,8 @@ class Cleaner(private val root: File = Environment.getExternalStorageDirectory()
                 val ext = f.extension.lowercase()
                 val item = JunkItem(f, f.length(), f.lastModified())
                 val type = when (ext) {
-                    in image -> "Afbeeldingen"; in video -> "Video"; in audio -> "Audio"; in docs -> "Documenten"
-                    "apk", "xapk", "apks", "apkm" -> "APK"; "zip", "rar", "7z", "gz", "tar" -> "Archieven"; else -> "Overig"
+                    in image -> "Images"; in video -> "Video"; in audio -> "Audio"; in docs -> "Documents"
+                    "apk", "xapk", "apks", "apkm" -> "APK"; "zip", "rar", "7z", "gz", "tar" -> "Archives"; else -> "Other"
                 }
                 types.merge(type, item.size, Long::plus)
                 val age = now - item.modified
@@ -79,7 +79,7 @@ class Cleaner(private val root: File = Environment.getExternalStorageDirectory()
                 }
                 if (item.size > largeMb * 1024L * 1024) found[Junk.LARGE]!! += item
                 if (age > 90 * day && f.path.startsWith(File(root, "Download").path + "/")) found[Junk.OLD_DOWNLOAD]!! += item
-                if (age > 365 * day && type in setOf("Afbeeldingen", "Video", "Audio")) found[Junk.OLD_MEDIA]!! += item
+                if (age > 365 * day && type in setOf("Images", "Video", "Audio")) found[Junk.OLD_MEDIA]!! += item
                 if (item.size >= 64 * 1024) bySize.getOrPut(item.size) { mutableListOf() } += item
             }
             return empty
@@ -88,11 +88,11 @@ class Cleaner(private val root: File = Environment.getExternalStorageDirectory()
 
         for (group in bySize.values.filter { it.size > 1 }) {
             ctx.ensureActive()
-            // Eerst een goedkope controle op de eerste 64 KB, pas daarna de volledige inhoud.
+            // Cheap check on the first 64 KB first, the full content only after that.
             group.groupBy { hash(it.file, 64 * 1024) }.filter { it.key != null && it.value.size > 1 }.values.forEach { maybe ->
                 maybe.groupBy { hash(it.file, Long.MAX_VALUE) }.filter { it.key != null && it.value.size > 1 }.values.forEach { same ->
                     val keep = same.minBy { it.modified }
-                    found[Junk.DUPLICATE]!! += same.filter { it !== keep }.map { it.copy(note = "Gelijk aan ${keep.file.path}") }
+                    found[Junk.DUPLICATE]!! += same.filter { it !== keep }.map { it.copy(note = "Same as ${keep.file.path}") }
                 }
             }
         }
@@ -115,14 +115,14 @@ class Cleaner(private val root: File = Environment.getExternalStorageDirectory()
         md.digest().joinToString("") { "%02x".format(it) }
     }.getOrNull()
 
-    /** Verwijdert alleen wat sinds de scan niet veranderd is en binnen de gescande opslag ligt. */
+    /** Deletes only what has not changed since the scan and lies within the scanned storage. */
     suspend fun delete(items: Collection<JunkItem>): DeleteResult = withContext(Dispatchers.IO) {
         val rootPath = root.canonicalPath + "/"
         var n = 0
         var bytes = 0L
         val failed = mutableListOf<File>()
         val gone = mutableListOf<String>()
-        // Diepste mappen eerst, zodat geneste lege mappen samen verdwijnen.
+        // Deepest folders first, so nested empty folders disappear together.
         for (it in items.distinctBy { it.file }.sortedWith(compareBy<JunkItem> { it.dir }.thenByDescending { it.file.path.length })) {
             currentCoroutineContext().ensureActive()
             val f = it.file

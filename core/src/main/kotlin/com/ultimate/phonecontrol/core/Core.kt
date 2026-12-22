@@ -8,13 +8,15 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 
-/** Eenvoudige service locator: één app, één proces, dus geen DI-framework nodig. */
-@SuppressLint("StaticFieldLeak") // alleen de applicationContext
+/** Simple service locator: one app, one process, so no DI framework needed. */
+@SuppressLint("StaticFieldLeak") // application context only
 object Core {
     lateinit var app: Context
         private set
+    /** For actions the user started: they finish even when the dialog or screen closes. */
+    val actions = CoroutineScope(SupervisorJob() + Dispatchers.Main + CoroutineExceptionHandler { _, e -> android.util.Log.e("UPC", "Action failed", e) })
     val scope = CoroutineScope(
-        SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, e -> Log.e("UPC", "Achtergrondtaak mislukt", e) },
+        SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, e -> Log.e("UPC", "Background task failed", e) },
     )
     val db: AppDb by lazy { AppDb.create(app) }
     val prefs: Prefs by lazy { Prefs(app) }
@@ -28,7 +30,7 @@ object Core {
 
 enum class Status { DONE, ALREADY, NEEDS_ACCESS, UNSUPPORTED, FAILED }
 
-/** Eerlijk resultaat van één actie; elk scherm toont dit ongefilterd. */
+/** Honest result of a single action; every screen shows it unfiltered. */
 data class Outcome(val label: String, val status: Status, val detail: String = "", val needs: Access? = null)
 
 fun Long.asBytes(): String {

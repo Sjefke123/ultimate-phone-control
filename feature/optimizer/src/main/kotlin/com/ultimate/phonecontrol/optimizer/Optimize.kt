@@ -39,12 +39,12 @@ import java.util.Date
 
 data class RunState(val running: Boolean = false, val step: String = "", val progress: Float = 0f, val report: Report? = null, val scan: ScanResult? = null, val error: String? = null)
 
-/** Leeft buiten het scherm, zodat een analyse doorloopt als je ergens anders kijkt. */
+/** Lives outside the screen, so an analysis continues while you look elsewhere. */
 object OptimizeRunner {
     val state = MutableStateFlow(RunState())
     fun start() {
         if (state.value.running) return
-        state.value = RunState(running = true, step = "Starten")
+        state.value = RunState(running = true, step = "Start")
         Core.scope.launch {
             try {
                 Optimizer.run().collect { e ->
@@ -53,7 +53,7 @@ object OptimizeRunner {
                         is OptEvent.Done -> RunState(report = e.report, scan = e.scan)
                     }
                 }
-            } catch (e: Exception) { state.value = RunState(error = e.message ?: "Onbekende fout") }
+            } catch (e: Exception) { state.value = RunState(error = e.message ?: "Unknown error") }
         }
     }
 }
@@ -93,37 +93,37 @@ fun OptimizeHero() {
                 }
             }
         }
-        st.error?.let { Body("Analyse gestopt: $it", color = Neon.bad) }
+        st.error?.let { Body("Analysis stopped: $it", color = Neon.bad) }
         st.report?.let { r ->
             NeonCard(glow = true, onClick = { nav("result") }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Gauge(r.scoreAfter, "Score", size = 74.dp, center = "${r.scoreAfter}")
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
-                        Title("${r.actions.count { it.status == Status.DONE }} acties uitgevoerd")
-                        Body("${r.findings.size} bevindingen. Tik voor het rapport.")
+                        Title("${r.actions.count { it.status == Status.DONE }} actions completed")
+                        Body("${r.findings.size} findings. Tap for the report.")
                     }
                 }
             }
         }
-        TextButton({ ask = true }) { Text("Kies wat de knop mag doen") }
+        TextButton({ ask = true }) { Text("Choose what the button may do") }
     }
 }
 
 @Composable
 private fun ConsentDialog(onDismiss: () -> Unit, onStart: () -> Unit) {
-    val scope = rememberCoroutineScope()
+    val scope = Core.actions
     val stored by Core.prefs.flow(Prefs.ACTIONS).collectAsStateWithLifecycle(null)
     val current = stored ?: return
     var pick by remember { mutableStateOf(current) }
-    Confirm("Wat mag met één klik?", "De app onthoudt dit. Wijzigingen aan instellingen zijn terug te draaien bij Presets.", "Opslaan en starten", onDismiss = onDismiss, extra = {
+    Confirm("What may one click do?", "The app remembers this. Settings changes can be reverted under Presets.", "Save and start", onDismiss = onDismiss, extra = {
         OneClick.entries.forEach { o ->
             Row(Modifier.fillMaxWidth().clickable(role = Role.Checkbox) { pick = if (o.name in pick) pick - o.name else pick + o.name }.padding(vertical = 8.dp)) {
                 Checkbox(o.name in pick, null)
                 Spacer(Modifier.width(10.dp))
                 Column {
                     Text(o.title, color = Neon.text)
-                    Text(o.desc + if (o.access?.granted() == false) " Nog nodig: ${o.access!!.title}." else "", color = Neon.dim, style = MaterialTheme.typography.bodySmall)
+                    Text(o.desc + if (o.access?.granted() == false) " Still needed: ${o.access!!.title}." else "", color = Neon.dim, style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
@@ -134,8 +134,8 @@ private fun ConsentDialog(onDismiss: () -> Unit, onStart: () -> Unit) {
 fun ResultScreen() {
     val st by OptimizeRunner.state.collectAsStateWithLifecycle()
     val r = st.report
-    Page("Resultaat") {
-        if (r == null) item { NeonCard { Body("Nog geen analyse in deze sessie. Eerdere rapporten staan bij Rapporten.") } }
+    Page("Result") {
+        if (r == null) item { NeonCard { Body("No analysis in this session yet. Earlier reports are under Reports.") } }
         else reportItems(r)
     }
 }
@@ -144,18 +144,18 @@ private fun androidx.compose.foundation.lazy.LazyListScope.reportItems(r: Report
     item {
         NeonCard(glow = true) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly) {
-                Gauge(r.scoreBefore, "Voor", center = "${r.scoreBefore}", color = LocalAccent.current.second)
-                Gauge(r.scoreAfter, "Na", center = "${r.scoreAfter}")
+                Gauge(r.scoreBefore, "Before", center = "${r.scoreBefore}", color = LocalAccent.current.second)
+                Gauge(r.scoreAfter, "After", center = "${r.scoreAfter}")
             }
-            KeyValue("Vrije opslag", "${r.freeBefore.asBytes()} → ${r.freeAfter.asBytes()}")
-            KeyValue("Beschikbaar RAM", "${r.ramBefore.asBytes()} → ${r.ramAfter.asBytes()}")
-            Body("RAM schommelt vanzelf; de app claimt daar geen winst op.")
+            KeyValue("Free storage", "${r.freeBefore.asBytes()} → ${r.freeAfter.asBytes()}")
+            KeyValue("Available RAM", "${r.ramBefore.asBytes()} → ${r.ramAfter.asBytes()}")
+            Body("RAM fluctuates on its own; the app claims no gain there.")
         }
     }
-    item { Head("Uitgevoerde acties") }
-    item { NeonCard { if (r.actions.isEmpty()) Body("Je hebt geen acties gekozen.") else r.actions.forEach { OutcomeRow(it) } } }
+    item { Head("Completed actions") }
+    item { NeonCard { if (r.actions.isEmpty()) Body("You chose no actions.") else r.actions.forEach { OutcomeRow(it) } } }
     if (r.findings.isNotEmpty()) {
-        item { Head("Voorstellen") }
+        item { Head("Suggestions") }
         item {
             val nav = LocalNav.current
             NeonCard {
@@ -168,8 +168,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.reportItems(r: Report
     }
     item {
         val c = LocalContext.current
-        GhostButton("Rapport delen", Modifier.fillMaxWidth()) {
-            c.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, r.toText()), "Rapport delen"))
+        GhostButton("Share report", Modifier.fillMaxWidth()) {
+            c.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, r.toText()), "Share report"))
         }
     }
 }
@@ -177,24 +177,24 @@ private fun androidx.compose.foundation.lazy.LazyListScope.reportItems(r: Report
 @Composable
 fun ReportsScreen() {
     val rows by Core.db.dao().reports().collectAsStateWithLifecycle(emptyList())
-    val scope = rememberCoroutineScope()
+    val scope = Core.actions
     var open by remember { mutableStateOf<Report?>(null) }
     var clear by remember { mutableStateOf(false) }
-    if (clear) Confirm("Alle rapporten wissen?", "Dit kan niet ongedaan worden gemaakt.", "Wissen", true, { clear = false }) { scope.launch { Core.db.dao().clearReports() } }
+    if (clear) Confirm("Clear all reports?", "This cannot be undone.", "Clear", true, { clear = false }) { scope.launch { Core.db.dao().clearReports() } }
     val shown = open
     androidx.activity.compose.BackHandler(shown != null) { open = null }
     val back = LocalBack.current
     CompositionLocalProvider(LocalBack provides { if (open != null) open = null else back() }) {
-        Page(if (shown == null) "Rapporten" else "Rapport", actions = {
-            if (shown == null && rows.isNotEmpty()) IconButton({ clear = true }) { Icon(Icons.Rounded.Delete, "Alles wissen", tint = Neon.dim) }
+        Page(if (shown == null) "Reports" else "Report", actions = {
+            if (shown == null && rows.isNotEmpty()) IconButton({ clear = true }) { Icon(Icons.Rounded.Delete, "Clear all", tint = Neon.dim) }
         }) {
             if (shown != null) reportItems(shown)
-            else if (rows.isEmpty()) item { NeonCard { Body("Nog geen rapporten. Druk op Home op de grote knop.") } }
+            else if (rows.isEmpty()) item { NeonCard { Body("No reports yet. Press the big button on Home.") } }
             else items(rows, { it.id }) { row ->
                 val r = remember(row.id) { runCatching { Report.fromJson(row.json) }.getOrNull() }
                 if (r != null) NeonCard(onClick = { open = r }) {
                     Title(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(row.time)))
-                    Body("Score ${r.scoreBefore} → ${r.scoreAfter}, ${r.actions.count { it.status == Status.DONE }} acties, ${r.findings.size} bevindingen")
+                    Body("Score ${r.scoreBefore} → ${r.scoreAfter}, ${r.actions.count { it.status == Status.DONE }} actions, ${r.findings.size} findings")
                 }
             }
         }

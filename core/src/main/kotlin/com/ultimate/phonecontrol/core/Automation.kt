@@ -15,18 +15,18 @@ import java.time.LocalTime
 import java.util.concurrent.TimeUnit
 
 enum class RuleType(val title: String, val desc: String, val unit: String, val options: List<Int>, val default: Int, val preset: String = "") {
-    LOW_BATTERY("Preset bij lage batterij", "Past een preset toe zodra de batterij onder deze grens komt en herstelt bij het laden.", "%", listOf(10, 15, 20, 30, 40, 50), 20, "saver"),
-    HOT_PRESET("Preset bij hoge temperatuur", "Past een preset toe zodra de batterij zo warm wordt en herstelt na afkoelen.", " °C", listOf(38, 40, 42, 45), 42, if (RedMagic.detected) "rm_cool" else "saver"),
-    NIGHT("Nachtmodus op tijd", "Past een preset toe tussen de gekozen tijden en herstelt daarna.", "", emptyList(), 0, "night"),
-    CHARGE_LIMIT("Laadherinnering", "Melding zodra de batterij tijdens het laden dit niveau bereikt.", "%", listOf(70, 80, 85, 90, 100), 80),
-    BATTERY_HOT("Batterij te warm", "Waarschuwing boven deze temperatuur.", " °C", listOf(38, 40, 42, 45), 42),
-    STORAGE_LOW("Opslagwaarschuwing", "Waarschuwing als er minder vrij is dan dit percentage.", "%", listOf(5, 10, 15, 20), 10),
-    CLEANUP("Geplande opschoning", "Verwijdert tijdelijke bestanden, cachemappen en lege mappen. Nooit persoonlijke bestanden.", " dagen", listOf(1, 3, 7, 14, 30), 7),
-    REMINDER("Optimalisatieherinnering", "Herinnert je eraan om te optimaliseren.", " dagen", listOf(1, 3, 7, 14, 30), 7),
-    PERFORMANCE("Prestatiemelding", "Melding als Android een geheugentekort of oververhitting meldt.", "", emptyList(), 0),
+    LOW_BATTERY("Low battery preset", "Applies a preset once the battery drops below this level and restores when charging.", "%", listOf(10, 15, 20, 30, 40, 50), 20, "saver"),
+    HOT_PRESET("High temperature preset", "Applies a preset once the battery gets this warm and restores after cooling down.", " °C", listOf(38, 40, 42, 45), 42, if (RedMagic.detected) "rm_cool" else "saver"),
+    NIGHT("Scheduled night mode", "Applies a preset between the chosen times and restores afterwards.", "", emptyList(), 0, "night"),
+    CHARGE_LIMIT("Charging reminder", "Alert once the battery reaches this level while charging.", "%", listOf(70, 80, 85, 90, 100), 80),
+    BATTERY_HOT("Battery too warm", "Alert above this temperature.", " °C", listOf(38, 40, 42, 45), 42),
+    STORAGE_LOW("Storage warning", "Alert when less than this percentage is free.", "%", listOf(5, 10, 15, 20), 10),
+    CLEANUP("Scheduled cleanup", "Deletes temporary files, cache folders and empty folders. Never personal files.", " days", listOf(1, 3, 7, 14, 30), 7),
+    REMINDER("Optimization reminder", "Reminds you to optimize.", " days", listOf(1, 3, 7, 14, 30), 7),
+    PERFORMANCE("Performance alert", "Alert when Android reports low memory or overheating.", "", emptyList(), 0),
 }
 
-/** Android voert periodiek werk op zijn vroegst elke 15 minuten uit; tijdens het laden kijken we vaker. */
+/** Android runs periodic work every 15 minutes at the earliest; while charging we check more often. */
 class AutomationWorker(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
     override suspend fun doWork(): Result {
         Automation.tick()
@@ -55,7 +55,7 @@ object Automation {
         val rules = dao.rules().first().filter { it.enabled }.associateBy { r -> RuleType.entries.find { it.name == r.type } }
         val st = runCatching { JSONObject(Core.prefs.get(Prefs.RULE_STATE)) }.getOrElse { JSONObject() }
 
-        /** Meldt één keer per overgang, niet elke 15 minuten opnieuw. */
+        /** Reports once per transition, not again every 15 minutes. */
         fun edge(key: String, active: Boolean): Boolean {
             val was = st.optBoolean(key)
             st.put(key, active)
@@ -69,49 +69,49 @@ object Automation {
         }
 
         rules[RuleType.CHARGE_LIMIT]?.let { r ->
-            if (edge("charge", b.charging && b.level >= r.threshold)) Notify.show(10, "Batterij op ${b.level}%", "Je kunt de lader loskoppelen.", "battery")
+            if (edge("charge", b.charging && b.level >= r.threshold)) Notify.show(10, "Battery at ${b.level}%", "You can unplug the charger.", "battery")
         }
         rules[RuleType.BATTERY_HOT]?.let { r ->
-            if (edge("hot", b.tempC >= r.threshold)) Notify.show(11, "Batterij is ${b.tempC} °C", "Haal het toestel van de lader of laat het afkoelen.", "battery")
+            if (edge("hot", b.tempC >= r.threshold)) Notify.show(11, "Battery is ${b.tempC} °C", "Unplug the charger or let the device cool down.", "battery")
         }
         rules[RuleType.STORAGE_LOW]?.let { r ->
-            if (edge("storage", 100 - s.diskUsedPct <= r.threshold)) Notify.show(12, "Opslag bijna vol", "Nog ${s.diskFree.asBytes()} vrij. Tik om op te ruimen.", "cleaner")
+            if (edge("storage", 100 - s.diskUsedPct <= r.threshold)) Notify.show(12, "Storage almost full", "${s.diskFree.asBytes()} left. Tap to clean up.", "cleaner")
         }
         rules[RuleType.PERFORMANCE]?.let {
             if (edge("perf", s.lowRam || (s.thermal ?: 0) >= 3))
-                Notify.show(13, "Prestaties beperkt", if (s.lowRam) "Android meldt een geheugentekort." else DeviceInfo.thermalLabel(s.thermal), "performance")
+                Notify.show(13, "Performance limited", if (s.lowRam) "Android reports low memory." else DeviceInfo.thermalLabel(s.thermal), "performance")
         }
-        rules[RuleType.REMINDER]?.let { r -> if (due("remind", r.threshold)) Notify.show(14, "Tijd voor een controle", "Tik om je telefoon te laten analyseren.", "home") }
+        rules[RuleType.REMINDER]?.let { r -> if (due("remind", r.threshold)) Notify.show(14, "Time for a checkup", "Tap to analyze your phone.", "home") }
         rules[RuleType.CLEANUP]?.let { r ->
             if (due("clean", r.threshold)) {
                 if (Access.ALL_FILES.granted()) {
                     val cl = Cleaner()
                     val res = cl.delete(cl.scan(Core.prefs.get(Prefs.LARGE_MB)).safeItems)
-                    Notify.show(15, "Opschoning klaar", "${res.deleted} items verwijderd, ${res.bytes.asBytes()} vrijgemaakt.", "cleaner")
-                } else Notify.show(15, "Opschoning niet mogelijk", "Geef toegang tot bestanden.", "cleaner")
+                    Notify.show(15, "Cleanup finished", "${res.deleted} items deleted, ${res.bytes.asBytes()} freed.", "cleaner")
+                } else Notify.show(15, "Cleanup not possible", "Grant file access.", "cleaner")
             }
         }
 
-        // Presets: hooguit één automatisering is eigenaar, zodat herstellen altijd klopt.
+        // Presets: at most one automation is the owner, so restoring is always correct.
         val minute = LocalTime.now().let { it.hour * 60 + it.minute }
         val low = rules[RuleType.LOW_BATTERY]
         val night = rules[RuleType.NIGHT]
         val owner = st.optString("owner")
         val hot = rules[RuleType.HOT_PRESET]
-        // Drie graden marge voorkomt heen en weer schakelen rond de grens.
+        // A margin of three degrees prevents flapping around the threshold.
         val hotOn = hot != null && b.tempC >= hot.threshold - (if (owner == "hot") 3 else 0)
         val lowOn = low != null && !b.charging && b.level <= low.threshold + (if (owner == "low") 3 else 0)
         val nightOn = night != null && inWindow(minute, night.startMin, night.endMin)
         val want = if (hotOn) "hot" else if (lowOn) "low" else if (nightOn) "night" else ""
         if (want != owner) {
-            // Alleen herstellen als de gebruiker intussen geen andere preset koos.
+            // Only restore if the user has not chosen another preset in the meantime.
             if (owner.isNotEmpty() && Core.prefs.get(Prefs.ACTIVE_PRESET) == st.optString("ownerPreset")) PresetEngine.restore()
             val rule = if (want == "hot") hot else if (want == "low") low else if (want == "night") night else null
             rule?.let { r ->
                 PresetEngine.find(r.presetId)?.let { p ->
                     val res = PresetEngine.apply(p)
                     val done = res.count { it.status == Status.DONE || it.status == Status.ALREADY }
-                    Notify.show(16, "${p.name} actief", "$done van ${res.size} instellingen toegepast.", "presets")
+                    Notify.show(16, "${p.name} active", "$done of ${res.size} settings applied.", "presets")
                     st.put("ownerPreset", p.id)
                 }
             }
@@ -124,14 +124,14 @@ object Automation {
                 OneTimeWorkRequestBuilder<AutomationWorker>().setInitialDelay(4, TimeUnit.MINUTES).build())
     }
 
-    /** Optimalisatie vanuit widget of snelle instelling, met alleen de vooraf goedgekeurde acties. */
+    /** Optimization from the widget or quick tile, with only the pre-approved actions. */
     suspend fun optimizeInBackground() {
         if (!Core.prefs.get(Prefs.CONSENT)) {
-            Notify.show(17, "Eerst toestemming nodig", "Open de app en kies welke acties automatisch mogen.", "home")
+            Notify.show(17, "Permission needed first", "Open the app and choose which actions may run automatically.", "home")
             return
         }
         val r = (Optimizer.run().last() as OptEvent.Done).report
-        Notify.show(17, "Optimalisatie klaar", "${r.actions.count { it.status == Status.DONE }} acties uitgevoerd. Score ${r.scoreAfter}.", "reports")
+        Notify.show(17, "Optimization finished", "${r.actions.count { it.status == Status.DONE }} actions completed. Score ${r.scoreAfter}.", "reports")
     }
 }
 

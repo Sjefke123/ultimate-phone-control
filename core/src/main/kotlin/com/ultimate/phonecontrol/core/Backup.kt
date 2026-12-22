@@ -7,8 +7,8 @@ import org.json.JSONObject
 import java.io.File
 
 enum class BackupPart(val title: String, val private: Boolean = false) {
-    SETTINGS("App-instellingen en thema"), PRESETS("Eigen presets"), RULES("Automatiseringen"),
-    GAMES("Gamingprofielen", true), WALLPAPER("Eigen achtergrond", true), CLIPS("Klembordnotities", true),
+    SETTINGS("App settings and theme"), PRESETS("Custom presets"), RULES("Automations"),
+    GAMES("Gaming profiles", true), WALLPAPER("Custom background", true), CLIPS("Clipboard notes", true),
 }
 
 object Backup {
@@ -38,11 +38,11 @@ object Backup {
         return o.toString(2)
     }
 
-    /** Controleert het hele bestand vóór er iets wordt overschreven, en bewaart eerst een herstelpunt. */
+    /** Validates the whole file before anything is overwritten, and saves a restore point first. */
     suspend fun import(text: String, makeRecovery: Boolean = true): List<String> {
-        val o = runCatching { JSONObject(text) }.getOrElse { error("Dit is geen geldig JSON-bestand") }
-        require(o.optString("app") == "ultimate-phone-control") { "Dit bestand is geen backup van deze app" }
-        require(o.optInt("format") in 1..FORMAT) { "Deze backup is gemaakt met een nieuwere versie van de app" }
+        val o = runCatching { JSONObject(text) }.getOrElse { error("This is not a valid JSON file") }
+        require(o.optString("app") == "ultimate-phone-control") { "This file is not a backup of this app" }
+        require(o.optInt("format") in 1..FORMAT) { "This backup was made with a newer version of the app" }
         fun list(k: String) = o.optJSONArray(k)?.let { a -> List(a.length()) { a.getJSONObject(it) } }
         val presets = list("PRESETS")?.map { Preset.fromJson(it.toString()) }?.filter { p -> Presets.all.none { it.id == p.id } }
         val rules = list("RULES")?.mapNotNull { r ->
@@ -81,7 +81,7 @@ object Backup {
             is String -> Core.prefs.set(p as Pref<String>, s.getString(k))
             is Set<*> -> {
                 val a = s.getJSONArray(k)
-                // Verwijderen zonder te vragen mag nooit via een geïmporteerd bestand worden ingeschakeld.
+                // Deleting without asking must never be enabled by an imported file.
                 val keep = Core.prefs.get(Prefs.ACTIONS).contains(OneClick.CLEAN_JUNK.name)
                 Core.prefs.set(p as Pref<Set<String>>, List(a.length()) { a.getString(it) }
                     .filter { n -> OneClick.entries.any { it.name == n } && (keep || n != OneClick.CLEAN_JUNK.name) }.toSet())
@@ -93,7 +93,7 @@ object Backup {
 
     suspend fun factoryReset() {
         recovery.writeText(export(BackupPart.entries.toSet() - BackupPart.CLIPS))
-        val baseline = Core.prefs.get(Prefs.BASELINE) // blijft bewaard, anders is terugdraaien onmogelijk
+        val baseline = Core.prefs.get(Prefs.BASELINE) // is kept, otherwise reverting is impossible
         val restricted = Core.prefs.get(Prefs.RESTRICTED)
         Core.prefs.reset()
         Core.prefs.set(Prefs.BASELINE, baseline)

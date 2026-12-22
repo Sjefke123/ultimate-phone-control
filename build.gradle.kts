@@ -10,7 +10,7 @@ plugins {
     alias(libs.plugins.ksp) apply false
 }
 
-// Gedeelde configuratie voor alle library-modules, zodat de modulebestanden klein blijven.
+// Shared configuration for all library modules, so the module files stay small.
 subprojects {
     plugins.withId("com.android.library") {
         extensions.configure<LibraryExtension> {

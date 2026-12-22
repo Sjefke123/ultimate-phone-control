@@ -36,7 +36,7 @@ data class LiveSession(
     val pkg: String, val start: Long, val fps: FrameStats? = null, val tempC: Float = 0f, val ramPct: Int = 0, val level: Int = 0, val pingMs: Float? = null,
 )
 
-/** Meet tijdens een game. In wachtstand kijkt hij alleen welke app op de voorgrond staat. */
+/** Measures during a game. On standby it only checks which app is in the foreground. */
 class GameService : Service() {
     companion object {
         val live = MutableStateFlow<LiveSession?>(null)
@@ -53,7 +53,7 @@ class GameService : Service() {
     @Volatile private var requested: String? = null
     @Volatile private var watch = false
 
-    // Lopende sessie
+    // Current session
     private val frames = LinkedHashSet<Long>()
     private val ftimes = ArrayList<Float>()
     private val pings = ArrayList<Float>()
@@ -66,7 +66,7 @@ class GameService : Service() {
 
     override fun onStartCommand(i: Intent?, flags: Int, startId: Int): Int {
         if (i?.action == STOP) { stopSelf(); return START_NOT_STICKY }
-        ServiceCompat.startForeground(this, 1, note("Gaming Hub is actief"),
+        ServiceCompat.startForeground(this, 1, note("Gaming Hub is active"),
             if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0)
         i?.getStringExtra("pkg")?.let { requested = it }
         if (i?.getBooleanExtra("watch", false) == true) { watch = true; watching.value = true }
@@ -77,7 +77,7 @@ class GameService : Service() {
     private fun note(text: String): Notification {
         val stop = PendingIntent.getService(this, 2, Intent(this, GameService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE)
         return NotificationCompat.Builder(this, Notify.SERVICE).setSmallIcon(com.ultimate.phonecontrol.core.R.drawable.ic_stat).setContentTitle("Gaming Hub")
-            .setContentText(text).setOngoing(true).setContentIntent(Notify.open(this, "gaming")).addAction(0, "Stoppen", stop).build()
+            .setContentText(text).setOngoing(true).setContentIntent(Notify.open(this, "gaming")).addAction(0, "Stop", stop).build()
     }
 
     private suspend fun loop() {
@@ -94,7 +94,7 @@ class GameService : Service() {
                 else { delay(4000); continue }
             } else {
                 measure(s, tick++)
-                // Sessie eindigt als een andere app langer dan 30 seconden voor staat.
+                // A session ends when another app is in front for more than 30 seconds.
                 val fg = lastForeground(s.start)
                 away = if (fg != null && fg != s.pkg && fg != packageName) away + 1 else 0
                 if (away > 30) { end(); if (!watch) { stopSelf(); return } }
@@ -167,7 +167,7 @@ class GameService : Service() {
         val wm = getSystemService(WindowManager::class.java)
         val dp = resources.displayMetrics.density
         val v = TextView(this).apply {
-            setTextColor(Color.rgb(0, 255, 136)); textSize = 12f; typeface = Typeface.MONOSPACE; text = "Meten"
+            setTextColor(Color.rgb(0, 255, 136)); textSize = 12f; typeface = Typeface.MONOSPACE; text = "Measuring"
             setPadding((10 * dp).toInt(), (6 * dp).toInt(), (10 * dp).toInt(), (6 * dp).toInt())
             background = GradientDrawable().apply { setColor(Color.argb(185, 0, 0, 0)); cornerRadius = 12 * dp; setStroke(dp.toInt(), Color.argb(110, 0, 255, 136)) }
         }

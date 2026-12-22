@@ -30,7 +30,7 @@ data class Battery(
     val plug: String, val health: String, val technology: String, val cycles: Int?, val chargeUah: Long?, val timeToFullMs: Long?,
 ) {
     val watts: Float? get() = currentMa?.let { abs(it) / 1000f * voltageMv / 1000f }
-    /** Schatting: huidige lading gedeeld door percentage. Geen fabrieksmeting. */
+    /** Estimate: current charge divided by percentage. Not a factory measurement. */
     val estimatedFullMah: Int? get() = if (chargeUah != null && level >= 20) (chargeUah / 1000 * 100 / level).toInt() else null
 }
 
@@ -52,7 +52,7 @@ object DeviceInfo {
         val status = i.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
         val charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
         val rawCurrent = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
-        // Fabrikanten leveren microampère of milliampère, en het teken verschilt per merk.
+        // Manufacturers report microampere or milliampere, and the sign differs per brand.
         val ma = if (rawCurrent == Int.MIN_VALUE || rawCurrent == 0) null
             else (if (abs(rawCurrent) > 20000) rawCurrent / 1000 else rawCurrent).let { if (charging) abs(it) else -abs(it) }
         val scale = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
@@ -62,22 +62,22 @@ object DeviceInfo {
             voltageMv = i.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0),
             currentMa = ma, charging = charging, full = status == BatteryManager.BATTERY_STATUS_FULL,
             plug = when (i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)) {
-                BatteryManager.BATTERY_PLUGGED_AC -> "Netadapter"
+                BatteryManager.BATTERY_PLUGGED_AC -> "Mains charger"
                 BatteryManager.BATTERY_PLUGGED_USB -> "USB"
-                BatteryManager.BATTERY_PLUGGED_WIRELESS -> "Draadloos"
+                BatteryManager.BATTERY_PLUGGED_WIRELESS -> "Wireless"
                 BatteryManager.BATTERY_PLUGGED_DOCK -> "Dock"
-                else -> "Niet aangesloten"
+                else -> "Not connected"
             },
             health = when (i.getIntExtra(BatteryManager.EXTRA_HEALTH, 0)) {
-                BatteryManager.BATTERY_HEALTH_GOOD -> "Goed"
-                BatteryManager.BATTERY_HEALTH_OVERHEAT -> "Oververhit"
-                BatteryManager.BATTERY_HEALTH_DEAD -> "Defect"
-                BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> "Te hoge spanning"
-                BatteryManager.BATTERY_HEALTH_COLD -> "Te koud"
-                BatteryManager.BATTERY_HEALTH_UNSPECIFIED_FAILURE -> "Storing"
-                else -> "Niet beschikbaar"
+                BatteryManager.BATTERY_HEALTH_GOOD -> "Good"
+                BatteryManager.BATTERY_HEALTH_OVERHEAT -> "Overheated"
+                BatteryManager.BATTERY_HEALTH_DEAD -> "Dead"
+                BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> "Over voltage"
+                BatteryManager.BATTERY_HEALTH_COLD -> "Too cold"
+                BatteryManager.BATTERY_HEALTH_UNSPECIFIED_FAILURE -> "Failure"
+                else -> "Not available"
             },
-            technology = i.getStringExtra(BatteryManager.EXTRA_TECHNOLOGY).orEmpty().ifEmpty { "Onbekend" },
+            technology = i.getStringExtra(BatteryManager.EXTRA_TECHNOLOGY).orEmpty().ifEmpty { "Unknown" },
             cycles = if (Build.VERSION.SDK_INT >= 34) i.getIntExtra(BatteryManager.EXTRA_CYCLE_COUNT, -1).takeIf { it > 0 } else null,
             chargeUah = bm.getLongProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER).takeIf { it > 100_000 },
             timeToFullMs = if (Build.VERSION.SDK_INT >= 28 && charging) bm.computeChargeTimeRemaining().takeIf { it > 0 } else null,
@@ -89,7 +89,7 @@ object DeviceInfo {
 
     private var lastStat: LongArray? = null
 
-    /** Echte CPU-belasting is sinds Android 8 alleen met shell-rechten te lezen. */
+    /** Real CPU load has only been readable with shell privileges since Android 8. */
     private suspend fun cpuLoad(): Int? {
         if (!Shell.ready) return null
         val r = Shell.exec("head", "-n", "1", "/proc/stat")
@@ -118,12 +118,12 @@ object DeviceInfo {
             if (withLoad) cpuLoad() else null,
             c.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)?.refreshRate ?: 0f,
             when {
-                caps == null -> "Geen verbinding"
+                caps == null -> "No connection"
                 caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> "VPN"
-                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wifi"
-                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "Mobiel"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "Mobile"
                 caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
-                else -> "Verbonden"
+                else -> "Connected"
             },
             caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true,
             caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true,
@@ -135,20 +135,20 @@ object DeviceInfo {
     fun live(everyMs: Long = 2000): Flow<Snapshot> = flow { while (true) { emit(snapshot()); delay(everyMs) } }.flowOn(Dispatchers.IO)
 
     fun thermalLabel(s: Int?) = when (s) {
-        null -> "Niet beschikbaar"
-        0 -> "Normaal"
-        1 -> "Licht warm"
-        2 -> "Warm: lichte beperking"
-        3 -> "Heet: prestaties beperkt"
-        4 -> "Zeer heet"
-        else -> "Kritiek"
+        null -> "Not available"
+        0 -> "Normal"
+        1 -> "Slightly warm"
+        2 -> "Warm: light throttling"
+        3 -> "Hot: performance limited"
+        4 -> "Very hot"
+        else -> "Critical"
     }
 
     val soc: String get() = (if (Build.VERSION.SDK_INT >= 31) "${Build.SOC_MANUFACTURER} ${Build.SOC_MODEL}" else Build.HARDWARE).trim()
 
     data class Gpu(val vendor: String, val renderer: String, val gles: String, val vulkan: String?)
 
-    /** Leest GPU-gegevens via een tijdelijke, onzichtbare OpenGL-context. */
+    /** Reads GPU data through a temporary, invisible OpenGL context. */
     fun gpu(): Gpu? = runCatching {
         val dpy = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
         EGL14.eglInitialize(dpy, IntArray(1), 0, IntArray(1), 0)
@@ -161,7 +161,7 @@ object DeviceInfo {
         val vk = c.packageManager.systemAvailableFeatures.find { it.name == "android.hardware.vulkan.version" }?.version
         val g = Gpu(GLES20.glGetString(GLES20.GL_VENDOR), GLES20.glGetString(GLES20.GL_RENDERER), GLES20.glGetString(GLES20.GL_VERSION),
             vk?.let { "${it shr 22}.${(it shr 12) and 0x3ff}" })
-        // De weergave wordt gedeeld met de UI-renderer, dus eglTerminate mag hier niet.
+        // The display is shared with the UI renderer, so eglTerminate must not be called here.
         EGL14.eglMakeCurrent(dpy, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
         EGL14.eglDestroySurface(dpy, surf)
         EGL14.eglDestroyContext(dpy, ctx)

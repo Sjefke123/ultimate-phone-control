@@ -12,12 +12,12 @@ object Notify {
 
     fun createChannels(c: Context) {
         c.getSystemService(NotificationManager::class.java).createNotificationChannels(listOf(
-            NotificationChannel(ALERTS, "Waarschuwingen en herinneringen", NotificationManager.IMPORTANCE_DEFAULT),
-            NotificationChannel(SERVICE, "Actieve diensten", NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel(ALERTS, "Warnings and reminders", NotificationManager.IMPORTANCE_DEFAULT),
+            NotificationChannel(SERVICE, "Active services", NotificationManager.IMPORTANCE_LOW),
         ))
     }
 
-    /** Opent de app op een bepaald scherm. */
+    /** Opens the app on a given screen. */
     fun open(c: Context, route: String): PendingIntent {
         val i = c.packageManager.getLaunchIntentForPackage(c.packageName)!!.putExtra("route", route)
         return PendingIntent.getActivity(c, route.hashCode(), i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)

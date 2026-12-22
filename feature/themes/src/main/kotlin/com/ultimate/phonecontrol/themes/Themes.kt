@@ -35,7 +35,7 @@ import kotlinx.coroutines.withContext
 
 @Composable
 fun ThemesScreen() {
-    val scope = rememberCoroutineScope()
+    val scope = Core.actions
     val c = LocalContext.current
     val bg by Core.prefs.flow(Prefs.BACKGROUND).collectAsStateWithLifecycle("AMOLED")
     val accent by Core.prefs.flow(Prefs.ACCENT).collectAsStateWithLifecycle("EMERALD")
@@ -43,11 +43,11 @@ fun ThemesScreen() {
     val wall by Core.prefs.flow(Prefs.WALLPAPER).collectAsStateWithLifecycle("")
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { u ->
         if (u != null) scope.launch {
-            if (save(c, u)) { Core.prefs.set(Prefs.WALLPAPER, "${Backup.wallpaperFile.path}?${System.currentTimeMillis()}"); Core.prefs.set(Prefs.BACKGROUND, "CUSTOM") } else c.toast("Deze afbeelding kan niet worden gelezen")
+            if (save(c, u)) { Core.prefs.set(Prefs.WALLPAPER, "${Backup.wallpaperFile.path}?${System.currentTimeMillis()}"); Core.prefs.set(Prefs.BACKGROUND, "CUSTOM") } else c.toast("This image cannot be read")
         }
     }
-    Page("Thema's") {
-        item { Head("Accentkleur") }
+    Page("Themes") {
+        item { Head("Accent color") }
         item {
             NeonCard {
                 Accent.entries.forEach { x ->
@@ -55,8 +55,8 @@ fun ThemesScreen() {
                 }
             }
         }
-        item { NeonCard { Toggle("Bewegende achtergrond", "Uit bespaart batterij. Stopt vanzelf bij batterijbesparing.", motion) { scope.launch { Core.prefs.set(Prefs.MOTION, it) } } } }
-        item { Head("Achtergrond") }
+        item { NeonCard { Toggle("Animated background", "Turning it off saves battery. Stops automatically in battery saver.", motion) { scope.launch { Core.prefs.set(Prefs.MOTION, it) } } } }
+        item { Head("Background") }
         items(Backdrop.entries.chunked(2)) { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 row.forEach { b ->
@@ -64,7 +64,7 @@ fun ThemesScreen() {
                     Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).border(if (on) 2.dp else 1.dp, if (on) LocalAccent.current.main else Neon.line, RoundedCornerShape(18.dp)).background(Color.Black)
                         .clickable(role = Role.RadioButton) { if (b == Backdrop.CUSTOM) pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) else scope.launch { Core.prefs.set(Prefs.BACKGROUND, b.name) } }) {
                         Box(Modifier.fillMaxWidth().height(130.dp)) { AnimatedBackdrop(b, false, wall) }
-                        Text(b.title + if (on) " (actief)" else "", Modifier.padding(12.dp), color = Neon.text, style = MaterialTheme.typography.bodyMedium)
+                        Text(b.title + if (on) " (active)" else "", Modifier.padding(12.dp), color = Neon.text, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
                 if (row.size == 1) Spacer(Modifier.weight(1f))

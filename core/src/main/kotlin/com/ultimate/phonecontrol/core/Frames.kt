@@ -7,15 +7,15 @@ import kotlin.math.roundToInt
 
 data class FrameStats(val fps: Int, val avgMs: Float, val p99Ms: Float, val low1Fps: Int, val jankPct: Int)
 
-/** Beeldtijden van andere apps, via de schermcompositor. Vereist Shizuku of root. */
+/** Frame times of other apps, through the display compositor. Requires Shizuku or root. */
 object Frames {
-    /** Kolom 2 van elke regel is het moment waarop een beeld echt op het scherm kwam, in nanoseconden. */
+    /** Column 2 of each line is the moment a frame really reached the screen, in nanoseconds. */
     internal fun parse(out: String, newerThan: Long = 0): List<Long> = out.lineSequence().drop(1)
         .mapNotNull { it.trim().split(Regex("\\s+")).takeIf { p -> p.size == 3 }?.get(1)?.toLongOrNull() }
         .filter { it > newerThan && it != Long.MAX_VALUE }.toList()
 
     fun stats(present: List<Long>): FrameStats? {
-        // Pauzes langer dan een halve seconde zijn laadschermen, geen haperingen.
+        // Pauses longer than half a second are loading screens, not stutters.
         val d = present.sorted().zipWithNext { a, b -> (b - a) / 1e6f }.filter { it in 1f..500f }
         if (d.size < 10) return null
         val s = d.sorted()
@@ -38,7 +38,7 @@ object Frames {
         if (!Shell.ready) return emptyList()
         if (layer == null || layerPkg != pkg) { layerPkg = pkg; layer = pickLayer(Shell.exec("dumpsys", "SurfaceFlinger", "--list").out, pkg) }
         val f = parse(Shell.exec("dumpsys", "SurfaceFlinger", "--latency", layer ?: return emptyList()).out)
-        if (f.isEmpty()) layer = null // laag kan vervangen zijn: volgende keer opnieuw zoeken
+        if (f.isEmpty()) layer = null // the layer may have been replaced: search again next time
         return f
     }
 }
@@ -46,7 +46,7 @@ object Frames {
 data class NetStats(val avgMs: Float, val jitterMs: Float, val lossPct: Int, val samples: Int)
 
 object NetProbe {
-    /** Duur van een TCP-verbinding met een openbare DNS-server; benadert de netwerkvertraging. */
+    /** Duration of a TCP connection to a public DNS server; approximates network latency. */
     fun rtt(host: String = "1.1.1.1", port: Int = 443): Float? = runCatching {
         Socket().use { s -> val t = System.nanoTime(); s.connect(InetSocketAddress(host, port), 1500); (System.nanoTime() - t) / 1e6f }
     }.getOrNull()

@@ -38,35 +38,35 @@ import java.util.Date
 fun DiagnosticsScreen() {
     val c = LocalContext.current
     val nav = LocalNav.current
-    val scope = rememberCoroutineScope()
+    val scope = Core.actions
     var res by remember { mutableStateOf<List<CapResult>?>(null) }
     var p by remember { mutableStateOf<Float?>(null) }
     val snap by produceState<Snapshot?>(null) { value = DeviceInfo.snapshot() }
     val prof = DeviceProfiles.current
-    Page("Diagnose") {
+    Page("Diagnostics") {
         item {
             NeonCard(glow = RedMagic.detected) {
                 Title(if (RedMagic.detected) RedMagic.name else "${Build.MANUFACTURER} ${Build.MODEL}")
-                KeyValue("Toestelprofiel", prof.name); KeyValue("Android", "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})"); KeyValue("Beveiligingspatch", Build.VERSION.SECURITY_PATCH)
-                KeyValue("Build", Build.DISPLAY); KeyValue("Processor", DeviceInfo.soc); KeyValue("Architectuur", Build.SUPPORTED_ABIS.first())
-                val m = c.resources.displayMetrics; KeyValue("Schermruimte", "${m.widthPixels} × ${m.heightPixels}, ${m.densityDpi} dpi"); KeyValue("Maximale Hz", "${SystemControl.maxRefresh} Hz")
-                snap?.let { KeyValue("RAM", it.ramTotal.asBytes()); KeyValue("Opslag", it.diskTotal.asBytes()) }
+                KeyValue("Device profile", prof.name); KeyValue("Android", "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})"); KeyValue("Security patch", Build.VERSION.SECURITY_PATCH)
+                KeyValue("Build", Build.DISPLAY); KeyValue("Processor", DeviceInfo.soc); KeyValue("Architecture", Build.SUPPORTED_ABIS.first())
+                val m = c.resources.displayMetrics; KeyValue("Screen area", "${m.widthPixels} × ${m.heightPixels}, ${m.densityDpi} dpi"); KeyValue("Maximum Hz", "${SystemControl.maxRefresh} Hz")
+                snap?.let { KeyValue("RAM", it.ramTotal.asBytes()); KeyValue("Storage", it.diskTotal.asBytes()) }
             }
         }
-        item { NeonCard { Title("Tips voor ${prof.name}"); prof.tips.forEach { RowItem(it, icon = Icons.Rounded.Lightbulb) }
-            prof.backgroundScreens.forEach { (pk, cl) -> GhostButton("Achtergrondbeheer openen", Modifier.fillMaxWidth()) { if (!c.openFirst(component(pk, cl))) AppsRepo.openInfo(c.packageName) } } } }
+        item { NeonCard { Title("Tips for ${prof.name}"); prof.tips.forEach { RowItem(it, icon = Icons.Rounded.Lightbulb) }
+            prof.backgroundScreens.forEach { (pk, cl) -> GhostButton("Open background management", Modifier.fillMaxWidth()) { if (!c.openFirst(component(pk, cl))) AppsRepo.openInfo(c.packageName) } } } }
         item {
             NeonCard {
-                Title("Compatibiliteitstest")
-                Body("Test elke functie op jouw toestel. Instellingen worden gelezen en met dezelfde waarde teruggeschreven, dus er verandert niets.", Modifier.padding(vertical = 8.dp))
-                NeonButton(if (p != null) "Testen ${(p!! * 100).toInt()}%" else "Alles testen", Modifier.fillMaxWidth(), p == null, Icons.Rounded.FactCheck) { p = 0f; scope.launch { try { res = Capabilities.scan { p = it } } finally { p = null } } }
+                Title("Compatibility test")
+                Body("Tests every feature on your device. Settings are read and written back with the same value, so nothing changes.", Modifier.padding(vertical = 8.dp))
+                NeonButton(if (p != null) "Testing ${(p!! * 100).toInt()}%" else "Test everything", Modifier.fillMaxWidth(), p == null, Icons.Rounded.FactCheck) { p = 0f; scope.launch { try { res = Capabilities.scan { p = it } } finally { p = null } } }
             }
         }
         res?.let { l ->
             item { NeonCard { Cap.entries.forEach { k -> KeyValue(k.title, "${l.count { it.cap == k }}") }
-                GhostButton("Resultaat delen", Modifier.fillMaxWidth()) {
+                GhostButton("Share result", Modifier.fillMaxWidth()) {
                     val t = "${Build.BRAND} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}\n" + l.joinToString("\n") { "[${it.cap.title}] ${it.group} / ${it.title}: ${it.detail}" }
-                    c.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, t), "Delen"))
+                    c.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, t), "Share"))
                 } } }
             l.groupBy { it.group }.forEach { (g, items) ->
                 item { Head(g) }
@@ -85,21 +85,21 @@ private fun CapRow(r: CapResult, go: () -> Unit) {
 @Composable
 fun HistoryScreen() {
     val rows by Core.db.dao().transactions().collectAsStateWithLifecycle(emptyList())
-    val scope = rememberCoroutineScope()
+    val scope = Core.actions
     var out by remember { mutableStateOf<Outcome?>(null) }
     val f = remember { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM) }
-    Page("Wijzigingen") {
-        item { NeonCard { Body("Elke systeemwijziging met oude en nieuwe waarde. Mislukte wijzigingen zet de app zelf terug.") } }
+    Page("Changes") {
+        item { NeonCard { Body("Every system change with its old and new value. The app itself reverts failed changes.") } }
         out?.let { item { NeonCard(glow = true) { OutcomeRow(it) } } }
-        if (rows.isEmpty()) item { NeonCard { Body("Nog geen wijzigingen.") } }
+        if (rows.isEmpty()) item { NeonCard { Body("No changes yet.") } }
         items(rows, { it.id }) { t ->
             val k = Knob.entries.find { it.name == t.knob }
             val st = Status.entries.find { it.name == t.status } ?: Status.FAILED
             NeonCard {
                 OutcomeRow(Outcome(k?.label ?: t.knob, st, t.detail))
-                KeyValue("Van → naar", "${t.oldValue?.let { k?.format(it) } ?: "onbekend"} → ${k?.format(t.newValue) ?: t.newValue}")
-                KeyValue("Bron", t.source); KeyValue("Toestemming", t.access); KeyValue("Tijd", f.format(Date(t.time)))
-                if (t.reverted) Body("Teruggedraaid") else if (st == Status.DONE && t.oldValue != null) GhostButton("Terugdraaien") { scope.launch { out = PresetEngine.revert(t) } }
+                KeyValue("From → to", "${t.oldValue?.let { k?.format(it) } ?: "unknown"} → ${k?.format(t.newValue) ?: t.newValue}")
+                KeyValue("Source", t.source); KeyValue("Permission", t.access); KeyValue("Time", f.format(Date(t.time)))
+                if (t.reverted) Body("Reverted") else if (st == Status.DONE && t.oldValue != null) GhostButton("Revert") { scope.launch { out = PresetEngine.revert(t) } }
             }
         }
     }
@@ -110,11 +110,19 @@ fun PermissionsScreen() {
     var tick by remember { mutableIntStateOf(0) }
     val resume = rememberResumeTick()
     val ask = rememberAccessRequest { tick++ }
-    Page("Toegang van deze app") {
-        item { NeonCard { Body("Alles is optioneel. Zonder toegang blijft de bijbehorende functie uit en legt de app uit waarom.") } }
+    Page("Access for this app") {
+        item { NeonCard { Body("Everything is optional. Without access the related feature stays off and the app explains why.") } }
+        if (Build.VERSION.SDK_INT >= 33) item {
+            NeonCard {
+                Title("Is a switch greyed out?")
+                Body("Android sometimes blocks this for apps from outside the Play Store. Open App info, tap the three dots at the top right and choose Allow restricted settings.", Modifier.padding(vertical = 8.dp))
+                val c = LocalContext.current
+                GhostButton("Open App info") { AppsRepo.openInfo(c.packageName) }
+            }
+        }
         items(Access.entries, { it.name }) { a ->
             val ok = remember(tick, resume) { a.granted() }
-            NeonCard { RowItem(a.title, a.why, if (ok) Icons.Rounded.CheckCircle else Icons.Rounded.Lock, if (ok) LocalAccent.current.main else Neon.warn); if (ok) Body("Toegang gegeven") else GhostButton(if (a == Access.SHELL || a == Access.SECURE) "Instellen" else "Toegang geven") { ask(a) } }
+            NeonCard { RowItem(a.title, a.why, if (ok) Icons.Rounded.CheckCircle else Icons.Rounded.Lock, if (ok) LocalAccent.current.main else Neon.warn); if (ok) Body("Access granted") else GhostButton(if (a == Access.SHELL || a == Access.SECURE) "Set up" else "Grant access") { ask(a) } }
         }
     }
 }
@@ -122,7 +130,7 @@ fun PermissionsScreen() {
 @Composable
 fun AdvancedScreen() {
     val c = LocalContext.current
-    val scope = rememberCoroutineScope()
+    val scope = Core.actions
     val tick = rememberResumeTick()
     LaunchedEffect(tick) { Shell.refresh() }
     val s by Shell.state.collectAsStateWithLifecycle()
@@ -132,69 +140,69 @@ fun AdvancedScreen() {
     var busy by remember { mutableStateOf(false) }
     var secure by remember(tick) { mutableStateOf(c.has(android.Manifest.permission.WRITE_SECURE_SETTINGS)) }
     val adb = "adb shell pm grant ${c.packageName} android.permission.WRITE_SECURE_SETTINGS"
-    fun run(t: String, vararg cmd: String) { busy = true; title = t; scope.launch { val r = Shell.exec(*cmd); out = r.out.take(12_000).ifBlank { if (r.ok) "Gelukt, zonder uitvoer." else "Mislukt (code ${r.code})." }; busy = false } }
-    if (root) Confirm("Root gebruiken?", "De app voert dan systeemopdrachten als root uit. Je rootbeheerder vraagt nog apart om toestemming.", "Root vragen", onDismiss = { root = false }) { scope.launch { if (!Shell.requestRoot()) c.toast("Root is geweigerd of niet aanwezig") } }
-    Page("Geavanceerd") {
-        item { NeonCard(glow = Shell.ready) { Title(s.label); Body("Alles hieronder is optioneel. Root is nooit verplicht.") } }
-        item { Head("Shizuku, zonder root") }
+    fun run(t: String, vararg cmd: String) { busy = true; title = t; scope.launch { val r = Shell.exec(*cmd); out = r.out.take(12_000).ifBlank { if (r.ok) "Success, no output." else "Failed (code ${r.code})." }; busy = false } }
+    if (root) Confirm("Use root?", "The app will then run system commands as root. Your root manager asks for permission separately.", "Request root", onDismiss = { root = false }) { scope.launch { if (!Shell.requestRoot()) c.toast("Root was denied or is not present") } }
+    Page("Advanced") {
+        item { NeonCard(glow = Shell.ready) { Title(s.label); Body("Everything below is optional. Root is never required.") } }
+        item { Head("Shizuku, no root") }
         item {
             NeonCard {
-                KeyValue("Geïnstalleerd", if (s.shizukuInstalled) "Ja" else "Nee"); KeyValue("Actief", if (s.shizukuRunning) "Ja" else "Nee"); KeyValue("Toestemming", if (s.shizukuGranted) "Gegeven" else "Nog niet")
+                KeyValue("Installed", if (s.shizukuInstalled) "Yes" else "No"); KeyValue("Active", if (s.shizukuRunning) "Yes" else "No"); KeyValue("Permission", if (s.shizukuGranted) "Granted" else "Not yet")
                 Body(when {
-                    s.shizukuGranted -> "Klaar voor gebruik. Na een herstart moet je Shizuku opnieuw starten."
-                    s.shizukuRunning -> "Shizuku draait. Geef deze app toestemming."
-                    s.shizukuInstalled -> "Open Shizuku en kies Starten via draadloze foutopsporing."
-                    else -> "1. Installeer Shizuku.\n2. Zet ontwikkelaarsopties en draadloze foutopsporing aan.\n3. Koppel en start Shizuku.\n4. Kom hier terug."
+                    s.shizukuGranted -> "Ready to use. After a reboot you need to start Shizuku again."
+                    s.shizukuRunning -> "Shizuku is running. Give this app permission."
+                    s.shizukuInstalled -> "Open Shizuku and choose Start via Wireless debugging."
+                    else -> "1. Install Shizuku.\n2. Turn on Developer options and Wireless debugging.\n3. Pair and start Shizuku.\n4. Come back here."
                 }, Modifier.padding(vertical = 8.dp))
-                if (!s.shizukuGranted) NeonButton(if (s.shizukuRunning) "Toestemming vragen" else if (s.shizukuInstalled) "Shizuku openen" else "Shizuku downloaden", Modifier.fillMaxWidth()) {
+                if (!s.shizukuGranted) NeonButton(if (s.shizukuRunning) "Request permission" else if (s.shizukuInstalled) "Open Shizuku" else "Download Shizuku", Modifier.fillMaxWidth()) {
                     if (s.shizukuRunning) Shell.requestShizuku() else if (s.shizukuInstalled) AppsRepo.launch(Shell.SHIZUKU_PKG)
                     else c.openFirst(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=${Shell.SHIZUKU_PKG}")), Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://shizuku.rikka.app/download/")))
                 }
             }
         }
-        item { Head("ADB, eenmalig") }
+        item { Head("ADB, one time") }
         item {
             NeonCard {
-                KeyValue("Beveiligde instellingen", if (secure) "Toegestaan" else "Niet toegestaan")
+                KeyValue("Secure settings", if (secure) "Allowed" else "Not allowed")
                 val dev = Settings.Global.getInt(c.contentResolver, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) == 1
-                KeyValue("Ontwikkelaarsopties", if (dev) "Aan" else "Uit"); KeyValue("USB-foutopsporing", if (Settings.Global.getInt(c.contentResolver, Settings.Global.ADB_ENABLED, 0) == 1) "Aan" else "Uit")
+                KeyValue("Developer options", if (dev) "On" else "Off"); KeyValue("USB debugging", if (Settings.Global.getInt(c.contentResolver, Settings.Global.ADB_ENABLED, 0) == 1) "On" else "Off")
                 if (!secure) {
-                    Body("Geef deze toegang met één opdracht vanaf een computer. Ze blijft na een herstart bestaan.", Modifier.padding(vertical = 6.dp))
+                    Body("Grant this access with one command from a computer. It survives a reboot.", Modifier.padding(vertical = 6.dp))
                     Text(adb, color = LocalAccent.current.main, style = MaterialTheme.typography.bodySmall, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
                     Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        GhostButton("Kopiëren") { c.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("adb", adb)) }
-                        if (Shell.ready) NeonButton("Nu geven") { scope.launch { val r = Shell.exec("pm", "grant", c.packageName, "android.permission.WRITE_SECURE_SETTINGS"); secure = c.has(android.Manifest.permission.WRITE_SECURE_SETTINGS); if (!secure) c.toast("Mislukt: ${r.out.take(120)}") } }
+                        GhostButton("Copy") { c.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("adb", adb)) }
+                        if (Shell.ready) NeonButton("Grant now") { scope.launch { val r = Shell.exec("pm", "grant", c.packageName, "android.permission.WRITE_SECURE_SETTINGS"); secure = c.has(android.Manifest.permission.WRITE_SECURE_SETTINGS); if (!secure) c.toast("Failed: ${r.out.take(120)}") } }
                     }
                 }
-                RowItem("Draadloze foutopsporing", "Te vinden in ontwikkelaarsopties, vanaf Android 11", Icons.Rounded.Wifi) { c.openSettings(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS) }
-                if (!dev) Body("Ontwikkelaarsopties aanzetten: tik zeven keer op Buildnummer bij Over de telefoon.")
+                RowItem("Wireless debugging", "Found in Developer options, from Android 11", Icons.Rounded.Wifi) { c.openSettings(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS) }
+                if (!dev) Body("To turn on Developer options, tap Build number seven times under About phone.")
             }
         }
         item { Head("Root") }
-        item { NeonCard { KeyValue("su gevonden", if (s.suFound) "Ja" else "Nee"); KeyValue("In gebruik", if (s.rootGranted) "Ja" else "Nee"); if (s.rootGranted) GhostButton("Root niet meer gebruiken") { scope.launch { Shell.dropRoot() } } else if (s.suFound) GhostButton("Root gebruiken") { root = true } } }
-        item { Head("Systeemopdrachten") }
+        item { NeonCard { KeyValue("su found", if (s.suFound) "Yes" else "No"); KeyValue("In use", if (s.rootGranted) "Yes" else "No"); if (s.rootGranted) GhostButton("Stop using root") { scope.launch { Shell.dropRoot() } } else if (s.suFound) GhostButton("Use root") { root = true } } }
+        item { Head("System commands") }
         item {
             NeonCard {
-                if (!Shell.ready) Body("Beschikbaar zodra Shizuku of root actief is.") else {
-                    RowItem("Zwaarste processen", icon = Icons.Rounded.Memory) { run("Processen", "top", "-b", "-n", "1", "-m", "20") }
-                    RowItem("Geheugenoverzicht", icon = Icons.Rounded.Storage) { run("Geheugen", "dumpsys", "meminfo", "-c") }
-                    RowItem("Temperaturen", icon = Icons.Rounded.Thermostat) { run("Temperaturen", "dumpsys", "thermalservice") }
-                    RowItem("Batterijstatus", icon = Icons.Rounded.BatteryFull) { run("Batterij", "dumpsys", "battery") }
-                    RowItem("Apps in achtergrond optimaliseren", "Kan minuten duren", Icons.Rounded.RocketLaunch) { run("Optimalisatie", "cmd", "package", "bg-dexopt-job") }
-                    RowItem("Caches van alle apps opschonen", icon = Icons.Rounded.CleaningServices) { busy = true; title = "Caches"; scope.launch { out = Optimizer.trimCaches().detail; busy = false } }
+                if (!Shell.ready) Body("Available once Shizuku or root is active.") else {
+                    RowItem("Heaviest processes", icon = Icons.Rounded.Memory) { run("Processes", "top", "-b", "-n", "1", "-m", "20") }
+                    RowItem("Memory overview", icon = Icons.Rounded.Storage) { run("Memory", "dumpsys", "meminfo", "-c") }
+                    RowItem("Temperatures", icon = Icons.Rounded.Thermostat) { run("Temperatures", "dumpsys", "thermalservice") }
+                    RowItem("Battery status", icon = Icons.Rounded.BatteryFull) { run("Battery", "dumpsys", "battery") }
+                    RowItem("Optimize apps in background", "Can take minutes", Icons.Rounded.RocketLaunch) { run("Optimization", "cmd", "package", "bg-dexopt-job") }
+                    RowItem("Clear caches of all apps", icon = Icons.Rounded.CleaningServices) { busy = true; title = "Caches"; scope.launch { out = Optimizer.trimCaches().detail; busy = false } }
                 }
             }
         }
-        if (busy) item { Loading("Uitvoeren") }
+        if (busy) item { Loading("Run") }
         out?.let { o -> item { NeonCard { Title(title); Text(o, Modifier.padding(top = 8.dp), color = Neon.dim, style = MaterialTheme.typography.labelMedium, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace) } } }
     }
 }
 
-private val groups = listOf("Camera" to "android.permission.CAMERA", "Microfoon" to "android.permission.RECORD_AUDIO", "Precieze locatie" to "android.permission.ACCESS_FINE_LOCATION",
-    "Locatie op achtergrond" to "android.permission.ACCESS_BACKGROUND_LOCATION", "Contacten" to "android.permission.READ_CONTACTS", "Agenda" to "android.permission.READ_CALENDAR", "Sms lezen" to "android.permission.READ_SMS",
-    "Oproepgeschiedenis" to "android.permission.READ_CALL_LOG", "Telefoonstatus" to "android.permission.READ_PHONE_STATE", "Lichaamssensoren" to "android.permission.BODY_SENSORS")
+private val groups = listOf("Camera" to "android.permission.CAMERA", "Microphone" to "android.permission.RECORD_AUDIO", "Precise location" to "android.permission.ACCESS_FINE_LOCATION",
+    "Background location" to "android.permission.ACCESS_BACKGROUND_LOCATION", "Contacts" to "android.permission.READ_CONTACTS", "Calendar" to "android.permission.READ_CALENDAR", "Read SMS" to "android.permission.READ_SMS",
+    "Call history" to "android.permission.READ_CALL_LOG", "Phone state" to "android.permission.READ_PHONE_STATE", "Body sensors" to "android.permission.BODY_SENSORS")
 
-/** Bekende klasseprefixen van meet- en advertentiebibliotheken. */
+/** Known class prefixes of analytics and advertising libraries. */
 private val trackers = mapOf("com.google.android.gms.ads" to "Google Ads", "com.google.android.gms.measurement" to "Google Analytics", "com.google.firebase.analytics" to "Firebase Analytics", "com.google.firebase.crashlytics" to "Crashlytics",
     "com.facebook.ads" to "Meta Ads", "com.facebook.appevents" to "Meta Events", "com.appsflyer" to "AppsFlyer", "com.adjust.sdk" to "Adjust", "io.branch" to "Branch", "com.applovin" to "AppLovin", "com.unity3d.ads" to "Unity Ads", "com.unity3d.services" to "Unity Ads",
     "com.ironsource" to "ironSource", "com.vungle" to "Vungle", "com.mixpanel" to "Mixpanel", "com.amplitude" to "Amplitude", "com.bytedance.sdk" to "Pangle", "com.inmobi" to "InMobi", "com.onesignal" to "OneSignal", "com.braze" to "Braze", "com.criteo" to "Criteo", "com.mbridge" to "Mintegral")
@@ -220,14 +228,14 @@ fun PrivacyScreen() {
                 }.filter { it.third.isNotEmpty() }.sortedByDescending { it.third.size })
         }
     }
-    Page("Privacydashboard") {
+    Page("Privacy dashboard") {
         val d = data
-        if (d == null) { item { Loading("Permissies en trackers lezen") }; return@Page }
-        item { Head("Wie heeft toegang") }
+        if (d == null) { item { Loading("Reading permissions and trackers") }; return@Page }
+        item { Head("Who has access") }
         item { NeonCard { d.perms.forEach { (t, l) -> RowItem(t, "${l.size} apps", Icons.Rounded.Key, if (l.isEmpty()) Neon.dim else Neon.warn) { open = if (open == t) null else t }; if (open == t) l.forEach { (p, n) -> RowItem("   $n") { nav("app/$p") } } } } }
-        item { Head("Ingebouwde trackers") }
-        item { NeonCard { Body("Gevonden aan de hand van bekende onderdelen in de app. Bibliotheken zonder eigen onderdeel zie je hier niet."); if (d.track.isEmpty()) Body("Niets gevonden."); d.track.forEach { (p, n, t) -> RowItem(n, t.joinToString(), Icons.Rounded.TrackChanges, Neon.bad) { nav("app/$p") } } } }
-        item { NeonCard { RowItem("Privacy-instellingen van Android", "Recent gebruik van camera, microfoon en locatie", Icons.Rounded.PrivacyTip) { c.openSettings("android.intent.action.REVIEW_PERMISSION_USAGE", Settings.ACTION_PRIVACY_SETTINGS) } } }
+        item { Head("Built-in trackers") }
+        item { NeonCard { Body("Found through known components in the app. Libraries without their own component are not visible here."); if (d.track.isEmpty()) Body("Nothing found."); d.track.forEach { (p, n, t) -> RowItem(n, t.joinToString(), Icons.Rounded.TrackChanges, Neon.bad) { nav("app/$p") } } } }
+        item { NeonCard { RowItem("Android privacy settings", "Recent use of camera, microphone and location", Icons.Rounded.PrivacyTip) { c.openSettings("android.intent.action.REVIEW_PERMISSION_USAGE", Settings.ACTION_PRIVACY_SETTINGS) } } }
     }
 }
 
@@ -249,19 +257,19 @@ fun HardwareScreen() {
     val colors = listOf(Color.Red, Color.Green, Color.Blue, Color.White, Color.Black)
     if (color >= 0) Dialog({ color = -1 }, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         BackHandler { color = -1 }
-        Box(Modifier.fillMaxSize().background(colors[color]).clickable(onClickLabel = "Volgende kleur") { color = if (color == colors.lastIndex) -1 else color + 1 })
+        Box(Modifier.fillMaxSize().background(colors[color]).clickable(onClickLabel = "Next color") { color = if (color == colors.lastIndex) -1 else color + 1 })
     }
-    Page("Hardwaretest") {
+    Page("Hardware test") {
         item {
             NeonCard {
-                RowItem("Dode pixels", "Vijf effen kleuren; tik voor de volgende", Icons.Rounded.Palette) { color = 0 }
-                RowItem("Aanraking en beeldtijden", "Meetpunten, vingers en frame-tijd", Icons.Rounded.TouchApp) { nav("latency") }
-                RowItem("Luidspreker", "Speelt een toon van één seconde", Icons.Rounded.VolumeUp) { runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 80).apply { startTone(ToneGenerator.TONE_DTMF_5, 1000); android.os.Handler(c.mainLooper).postDelayed({ release() }, 1200) } } }
-                RowItem("Trilmotor", "Trilt een halve seconde", Icons.Rounded.Vibration) { @Suppress("DEPRECATION") c.getSystemService(Vibrator::class.java).let { if (it.hasVibrator()) it.vibrate(VibrationEffect.createOneShot(500, 200)) else c.toast("Geen trilmotor gevonden") } }
+                RowItem("Dead pixels", "Five solid colors; tap for the next one", Icons.Rounded.Palette) { color = 0 }
+                RowItem("Touch and frame times", "Touch samples, fingers and frame time", Icons.Rounded.TouchApp) { nav("latency") }
+                RowItem("Speaker", "Plays a one-second tone", Icons.Rounded.VolumeUp) { runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 80).apply { startTone(ToneGenerator.TONE_DTMF_5, 1000); android.os.Handler(c.mainLooper).postDelayed({ release() }, 1200) } } }
+                RowItem("Vibration motor", "Vibrates for half a second", Icons.Rounded.Vibration) { @Suppress("DEPRECATION") c.getSystemService(Vibrator::class.java).let { if (it.hasVibrator()) it.vibrate(VibrationEffect.createOneShot(500, 200)) else c.toast("No vibration motor found") } }
             }
         }
-        item { Head("Sensoren, live") }
-        item { NeonCard { if (values.isEmpty()) Body("Wachten op metingen.") else values.toSortedMap().forEach { (k, v) -> KeyValue(k, v) } } }
-        item { Body("Dit toestel heeft ${remember { sm.getSensorList(Sensor.TYPE_ALL).size }} sensoren.") }
+        item { Head("Sensors, live") }
+        item { NeonCard { if (values.isEmpty()) Body("Waiting for measurements.") else values.toSortedMap().forEach { (k, v) -> KeyValue(k, v) } } }
+        item { Body("This device has ${remember { sm.getSensorList(Sensor.TYPE_ALL).size }} sensors.") }
     }
 }

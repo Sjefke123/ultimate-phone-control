@@ -36,7 +36,7 @@ object AppsRepo {
         "com.android.providers.telephony", "com.android.providers.contacts", "com.android.documentsui", Shell.SHIZUKU_PKG,
     )
 
-    /** Pakketten waarvan uitschakelen het toestel onbruikbaar kan maken. */
+    /** Packages that can make the device unusable when disabled. */
     private fun protectedPackages(): Set<String> {
         val home = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0).map { it.activityInfo.packageName }
         val ime = Settings.Secure.getString(c.contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)?.substringBefore('/')
@@ -88,7 +88,7 @@ object AppsRepo {
         }.sortedWith(compareByDescending<PermRow> { it.dangerous }.thenByDescending { it.granted }.thenBy { it.label })
     }.getOrDefault(emptyList())
 
-    /** App op de voorgrond volgens het gebruikslogboek; null als er geen recente wissel is. */
+    /** Foreground app according to the usage log; null if there was no recent switch. */
     fun foreground(sinceMs: Long): String? {
         if (!Access.USAGE.granted()) return null
         val now = System.currentTimeMillis()
@@ -109,17 +109,17 @@ object AppsRepo {
     fun uninstall(pkg: String) = c.openFirst(Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg")))
 
     private suspend fun shell(app: AppRow, label: String, vararg cmd: String): Outcome = when {
-        app.protectedApp -> Outcome(label, Status.UNSUPPORTED, "Essentiële systeemapp: beschermd")
-        !Shell.ready -> Outcome(label, Status.NEEDS_ACCESS, "Vereist: ${Access.SHELL.title}", Access.SHELL)
-        else -> Shell.exec(*cmd).let { if (it.ok) Outcome(label, Status.DONE) else Outcome(label, Status.FAILED, it.out.take(200)) }
+        app.protectedApp -> Outcome(label, Status.UNSUPPORTED, "Essential system app: protected")
+        !Shell.ready -> Outcome(label, Status.NEEDS_ACCESS, "Requires: ${Access.SHELL.title}", Access.SHELL)
+        else -> Shell.exec(*cmd).let { if (it.ok) Outcome(label, Status.DONE) else Outcome(label, Status.FAILED, it.out.lineSequence().firstOrNull { l -> l.isNotBlank() }.orEmpty().take(200)) }
     }
 
     suspend fun setEnabled(app: AppRow, on: Boolean) =
-        if (on) shell(app.copy(protectedApp = false), "${app.label} inschakelen", "pm", "enable", app.pkg)
-        else shell(app, "${app.label} uitschakelen", "pm", "disable-user", "--user", "0", app.pkg)
-    suspend fun forceStop(app: AppRow) = shell(app, "${app.label} geforceerd stoppen", "am", "force-stop", app.pkg)
+        if (on) shell(app.copy(protectedApp = false), "Enable ${app.label}", "pm", "enable", app.pkg)
+        else shell(app, "Disable ${app.label}", "pm", "disable-user", "--user", "0", app.pkg)
+    suspend fun forceStop(app: AppRow) = shell(app, "Force stop ${app.label}", "am", "force-stop", app.pkg)
     suspend fun compile(app: AppRow) =
-        shell(app.copy(protectedApp = false), "${app.label} vooraf compileren", "cmd", "package", "compile", "-m", "speed-profile", "-f", app.pkg)
+        shell(app.copy(protectedApp = false), "Precompile ${app.label}", "cmd", "package", "compile", "-m", "speed-profile", "-f", app.pkg)
 
     val isAtLeastR get() = Build.VERSION.SDK_INT >= 30
 }

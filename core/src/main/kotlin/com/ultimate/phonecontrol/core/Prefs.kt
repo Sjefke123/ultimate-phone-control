@@ -33,7 +33,7 @@ class Prefs(private val c: Context) {
         val ACTIONS = Pref(stringSetPreferencesKey("one_click_actions"), OneClick.defaults)
         val LOW_REMINDER = Pref(intPreferencesKey("charge_limit"), 80)
 
-        // Interne toestand: hoort niet in een export.
+        // Internal state: does not belong in an export.
         val USE_ROOT = Pref(booleanPreferencesKey("use_root"), false, exported = false)
         val BASELINE = Pref(stringPreferencesKey("baseline"), "{}", exported = false)
         val ACTIVE_PRESET = Pref(stringPreferencesKey("active_preset"), "", exported = false)

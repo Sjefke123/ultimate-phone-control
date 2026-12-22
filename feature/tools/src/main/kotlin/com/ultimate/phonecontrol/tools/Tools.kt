@@ -72,31 +72,31 @@ fun ClipboardScreen() {
     val c = LocalContext.current
     val cm = remember { c.getSystemService(ClipboardManager::class.java) }
     val clips by Core.db.dao().clips().collectAsStateWithLifecycle(emptyList())
-    val scope = rememberCoroutineScope()
+    val scope = Core.actions
     var text by remember { mutableStateOf("") }
     fun save(t: String) { if (t.isNotBlank() && clips.none { it.text == t }) scope.launch { Core.db.dao().put(Clip(text = t.take(20_000), time = System.currentTimeMillis())) } }
-    Page("Klembord") {
+    Page("Clipboard") {
         item {
             NeonCard {
-                Body("Android laat apps het klembord alleen lezen als ze open zijn. Bewaar daarom zelf wat je wilt houden. Teksten blijven op dit toestel.")
-                NeonButton("Klembord nu bewaren", Modifier.fillMaxWidth().padding(vertical = 10.dp), icon = Icons.Rounded.ContentPaste) {
+                Body("Android only lets apps read the clipboard while they are open. So save what you want to keep yourself. Texts stay on this device.")
+                NeonButton("Save clipboard now", Modifier.fillMaxWidth().padding(vertical = 10.dp), icon = Icons.Rounded.ContentPaste) {
                     val d = cm.primaryClip
                     val secret = Build.VERSION.SDK_INT >= 33 && d?.description?.extras?.getBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE) == true
-                    if (secret) c.toast("Dit is als gevoelig gemarkeerd en wordt niet bewaard") else { val t = d?.getItemAt(0)?.coerceToText(c)?.toString().orEmpty(); if (t.isBlank()) c.toast("Het klembord is leeg") else save(t) }
+                    if (secret) c.toast("This is marked as sensitive and is not saved") else { val t = d?.getItemAt(0)?.coerceToText(c)?.toString().orEmpty(); if (t.isBlank()) c.toast("The clipboard is empty") else save(t) }
                 }
-                OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text("Nieuwe notitie") })
-                GhostButton("Notitie bewaren", Modifier.fillMaxWidth().padding(top = 8.dp), text.isNotBlank()) { save(text); text = "" }
+                OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text("New note") })
+                GhostButton("Save note", Modifier.fillMaxWidth().padding(top = 8.dp), text.isNotBlank()) { save(text); text = "" }
             }
         }
-        if (clips.isEmpty()) item { NeonCard { Body("Nog niets bewaard.") } }
+        if (clips.isEmpty()) item { NeonCard { Body("Nothing saved yet.") } }
         items(clips, { it.id }) { x ->
             NeonCard {
                 Text(x.text, color = Neon.text, maxLines = 6)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Body(DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(x.time)), Modifier.weight(1f))
-                    IconButton({ scope.launch { Core.db.dao().put(x.copy(pinned = !x.pinned)) } }) { Icon(Icons.Rounded.PushPin, if (x.pinned) "Losmaken" else "Vastzetten", tint = if (x.pinned) LocalAccent.current.main else Neon.dim) }
-                    IconButton({ cm.setPrimaryClip(ClipData.newPlainText("tekst", x.text)) }) { Icon(Icons.Rounded.ContentCopy, "Kopiëren", tint = Neon.dim) }
-                    IconButton({ scope.launch { Core.db.dao().deleteClip(x.id) } }) { Icon(Icons.Rounded.Delete, "Verwijderen", tint = Neon.dim) }
+                    IconButton({ scope.launch { Core.db.dao().put(x.copy(pinned = !x.pinned)) } }) { Icon(Icons.Rounded.PushPin, if (x.pinned) "Unpin" else "Pin", tint = if (x.pinned) LocalAccent.current.main else Neon.dim) }
+                    IconButton({ cm.setPrimaryClip(ClipData.newPlainText("text", x.text)) }) { Icon(Icons.Rounded.ContentCopy, "Copy", tint = Neon.dim) }
+                    IconButton({ scope.launch { Core.db.dao().deleteClip(x.id) } }) { Icon(Icons.Rounded.Delete, "Delete", tint = Neon.dim) }
                 }
             }
         }
@@ -118,29 +118,29 @@ fun QrScreen() {
     val ok = remember(tick, n) { Access.CAMERA.granted() }
     var found by remember { mutableStateOf<String?>(null) }
     var text by remember { mutableStateOf("") }
-    Page("QR-codes") {
-        item { Head("Scannen") }
+    Page("QR codes") {
+        item { Head("Scan") }
         item {
             NeonCard {
                 when {
-                    !ok -> { Body(Access.CAMERA.why); NeonButton("Camera toestaan", Modifier.padding(top = 8.dp)) { ask(Access.CAMERA) } }
+                    !ok -> { Body(Access.CAMERA.why); NeonButton("Allow camera", Modifier.padding(top = 8.dp)) { ask(Access.CAMERA) } }
                     found == null -> Scanner { found = it }
                     else -> {
                         val f = found!!
                         Text(f, color = Neon.text)
-                        // Alleen webadressen openen, en pas nadat het volledige adres zichtbaar is.
+                        // Only open web addresses, and only after the full address is visible.
                         val web = f.startsWith("https://", true) || f.startsWith("http://", true)
                         Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (web) NeonButton("Openen") { if (!c.openFirst(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(f)))) c.toast("Geen browser gevonden") }
-                            GhostButton("Kopiëren") { c.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("qr", f)) }
-                            GhostButton("Opnieuw") { found = null }
+                            if (web) NeonButton("Open") { if (!c.openFirst(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(f)))) c.toast("No browser found") }
+                            GhostButton("Copy") { c.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("qr", f)) }
+                            GhostButton("Again") { found = null }
                         }
                     }
                 }
             }
         }
-        item { Head("Maken") }
-        item { NeonCard { OutlinedTextField(text, { text = it.take(1000) }, Modifier.fillMaxWidth(), label = { Text("Tekst of webadres") }); val img = remember(text) { if (text.isBlank()) null else qr(text) }; img?.let { Image(it, "QR-code van de ingevoerde tekst", Modifier.fillMaxWidth().padding(top = 12.dp).aspectRatio(1f).clip(RoundedCornerShape(12.dp))) } } }
+        item { Head("Create") }
+        item { NeonCard { OutlinedTextField(text, { text = it.take(1000) }, Modifier.fillMaxWidth(), label = { Text("Text or web address") }); val img = remember(text) { if (text.isBlank()) null else qr(text) }; img?.let { Image(it, "QR code of the entered text", Modifier.fillMaxWidth().padding(top = 12.dp).aspectRatio(1f).clip(RoundedCornerShape(12.dp))) } } }
     }
 }
 
@@ -173,7 +173,7 @@ private fun Scanner(onFound: (String) -> Unit) {
         }, ContextCompat.getMainExecutor(c))
         onDispose { disposed = true; if (fut.isDone) runCatching { fut.get().unbindAll() }; pool.shutdown() }
     }
-    if (err) Body("De camera is niet beschikbaar.") else AndroidView({ view }, Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(16.dp)))
+    if (err) Body("The camera is not available.") else AndroidView({ view }, Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(16.dp)))
 }
 
 object Torch {
@@ -185,7 +185,7 @@ object Torch {
     }.isSuccess
 }
 
-/** Neemt het scherm op zonder geluid, na de officiële toestemmingsdialoog van Android. */
+/** Records the screen without sound, after Android's official consent dialog. */
 class RecorderService : Service() {
     companion object { val running = MutableStateFlow(false); val last = MutableStateFlow<File?>(null); val error = MutableStateFlow<String?>(null) }
     private var proj: MediaProjection? = null
@@ -199,14 +199,14 @@ class RecorderService : Service() {
         val data: Intent? = @Suppress("DEPRECATION") i?.getParcelableExtra("data")
         if (data == null || rec != null) { if (rec == null) stopSelf(); return START_NOT_STICKY }
         val stop = android.app.PendingIntent.getService(this, 3, Intent(this, RecorderService::class.java).setAction("stop"), android.app.PendingIntent.FLAG_IMMUTABLE)
-        ServiceCompat.startForeground(this, 2, NotificationCompat.Builder(this, Notify.SERVICE).setSmallIcon(com.ultimate.phonecontrol.core.R.drawable.ic_stat).setContentTitle("Schermopname loopt").setOngoing(true).setContentIntent(Notify.open(this, "quick")).addAction(0, "Stoppen", stop).build(),
+        ServiceCompat.startForeground(this, 2, NotificationCompat.Builder(this, Notify.SERVICE).setSmallIcon(com.ultimate.phonecontrol.core.R.drawable.ic_stat).setContentTitle("Screen recording in progress").setOngoing(true).setContentIntent(Notify.open(this, "quick")).addAction(0, "Stop", stop).build(),
             if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION else 0)
         try {
             val m = resources.displayMetrics
             @Suppress("DEPRECATION") val b = if (Build.VERSION.SDK_INT >= 30) getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds.let { it.width() to it.height() } else android.graphics.Point().also { getSystemService(WindowManager::class.java).defaultDisplay.getRealSize(it) }.let { it.x to it.y }
             val k = minOf(1f, 1920f / maxOf(b.first, b.second))
             val w = (b.first * k).toInt() / 16 * 16; val h = (b.second * k).toInt() / 16 * 16
-            val out = File(getExternalFilesDir(null), "opnames").apply { mkdirs() }.resolve("opname-${SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(Date())}.mp4")
+            val out = File(getExternalFilesDir(null), "recordings").apply { mkdirs() }.resolve("recording-${SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(Date())}.mp4")
             @Suppress("DEPRECATION") val r = (if (Build.VERSION.SDK_INT >= 31) MediaRecorder(this) else MediaRecorder()).apply {
                 setVideoSource(MediaRecorder.VideoSource.SURFACE); setOutputFormat(MediaRecorder.OutputFormat.MPEG_4); setVideoEncoder(MediaRecorder.VideoEncoder.H264)
                 setVideoSize(w, h); setVideoFrameRate(60); setVideoEncodingBitRate(12_000_000); setOutputFile(out.path); prepare()
@@ -215,9 +215,9 @@ class RecorderService : Service() {
             val p = getSystemService(MediaProjectionManager::class.java).getMediaProjection(Activity.RESULT_OK, data)!!
             p.registerCallback(object : MediaProjection.Callback() { override fun onStop() { stopSelf() } }, Handler(Looper.getMainLooper()))
             proj = p
-            disp = p.createVirtualDisplay("opname", w, h, m.densityDpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, r.surface, null, null)
+            disp = p.createVirtualDisplay("recording", w, h, m.densityDpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, r.surface, null, null)
             r.start(); running.value = true; error.value = null
-        } catch (e: Exception) { error.value = "Opnemen lukt niet op dit toestel: ${e.message}"; stopSelf() }
+        } catch (e: Exception) { error.value = "Recording does not work on this device: ${e.message}"; stopSelf() }
         return START_NOT_STICKY
     }
 
@@ -241,29 +241,29 @@ fun QuickScreen() {
     val start = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         if (r.resultCode == Activity.RESULT_OK && r.data != null) ContextCompat.startForegroundService(c, Intent(c, RecorderService::class.java).putExtra("data", r.data))
     }
-    Page("Snelle acties") {
-        item { NeonCard { Toggle("Zaklamp", "", torch) { if (!Torch.toggle(c)) c.toast("Dit toestel heeft geen bruikbare zaklamp") } } }
+    Page("Quick actions") {
+        item { NeonCard { Toggle("Flashlight", "", torch) { if (!Torch.toggle(c)) c.toast("This device has no usable flashlight") } } }
         item {
             NeonCard(glow = recording) {
-                Title("Schermopname")
-                Body("Neemt het scherm op zonder geluid. Android vraagt elke keer toestemming.", Modifier.padding(vertical = 8.dp))
+                Title("Screen recording")
+                Body("Records the screen without sound. Android asks for permission every time.", Modifier.padding(vertical = 8.dp))
                 err?.let { Body(it, color = Neon.bad) }
-                NeonButton(if (recording) "Opname stoppen" else "Opname starten", Modifier.fillMaxWidth(), icon = if (recording) Icons.Rounded.Stop else Icons.Rounded.FiberManualRecord) {
+                NeonButton(if (recording) "Stop recording" else "Start recording", Modifier.fillMaxWidth(), icon = if (recording) Icons.Rounded.Stop else Icons.Rounded.FiberManualRecord) {
                     if (recording) c.stopService(Intent(c, RecorderService::class.java)) else start.launch(c.getSystemService(MediaProjectionManager::class.java).createScreenCaptureIntent())
                 }
-                last?.let { f -> RowItem("Laatste opname", f.length().asBytes(), Icons.Rounded.Movie) { c.view(f) }; GhostButton("Delen of bewaren", Modifier.fillMaxWidth()) { c.view(f, true) } }
+                last?.let { f -> RowItem("Latest recording", f.length().asBytes(), Icons.Rounded.Movie) { c.view(f) }; GhostButton("Share or save", Modifier.fillMaxWidth()) { c.view(f, true) } }
             }
         }
-        item { Head("Snelkoppelingen") }
+        item { Head("Shortcuts") }
         item {
             NeonCard {
-                RowItem("Meldingsgeschiedenis", icon = Icons.Rounded.History) { c.openSettings("android.settings.NOTIFICATION_HISTORY", "android.settings.NOTIFICATION_SETTINGS") }
-                RowItem("App vastzetten en vergrendelen", "Beveiligingsinstellingen", Icons.Rounded.Lock) { c.openSettings(Settings.ACTION_SECURITY_SETTINGS) }
-                if (Build.VERSION.SDK_INT >= 29) RowItem("Volumepaneel", icon = Icons.Rounded.VolumeUp) { c.openFirst(Intent(Settings.Panel.ACTION_VOLUME)) }
-                if (Build.VERSION.SDK_INT >= 29) RowItem("Internetpaneel", icon = Icons.Rounded.Wifi) { c.openFirst(Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY)) }
+                RowItem("Notification history", icon = Icons.Rounded.History) { c.openSettings("android.settings.NOTIFICATION_HISTORY", "android.settings.NOTIFICATION_SETTINGS") }
+                RowItem("App pinning", "Security settings", Icons.Rounded.Lock) { c.openSettings(Settings.ACTION_SECURITY_SETTINGS) }
+                if (Build.VERSION.SDK_INT >= 29) RowItem("Volume panel", icon = Icons.Rounded.VolumeUp) { c.openFirst(Intent(Settings.Panel.ACTION_VOLUME)) }
+                if (Build.VERSION.SDK_INT >= 29) RowItem("Internet panel", icon = Icons.Rounded.Wifi) { c.openFirst(Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY)) }
                 RowItem("Camera", icon = Icons.Rounded.PhotoCamera) { c.openFirst(Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)) }
             }
         }
-        item { NeonCard { Body("In het bedieningspaneel van Android kun je tegels toevoegen voor Optimaliseren, Gaming en Zaklamp. De widget staat bij Widgets op je startscherm.") } }
+        item { NeonCard { Body("In Android's quick settings you can add tiles for Optimize, Gaming and Flashlight. The widget is under Widgets on your home screen.") } }
     }
 }

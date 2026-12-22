@@ -24,54 +24,54 @@ fun BenchmarkScreen() {
     var pick by remember { mutableStateOf(options.first()) }
     fun go(block: suspend () -> Unit) {
         err = null
-        scope.launch { try { block() } catch (e: CancellationException) { throw e } catch (e: Exception) { err = e.message ?: "Onbekende fout" } finally { step = null } }
+        scope.launch { try { block() } catch (e: CancellationException) { throw e } catch (e: Exception) { err = e.message ?: "Unknown error" } finally { step = null } }
     }
     Page("Benchmark") {
         item {
             NeonCard {
-                Title("Losse meting")
-                Body("Meet processor, geheugen en opslag. De punten zijn alleen binnen deze app te vergelijken.", Modifier.padding(vertical = 8.dp))
-                NeonButton("Meting starten", Modifier.fillMaxWidth(), step == null, Icons.Rounded.Timer) { go { step = "Starten"; res = Benchmark.run { step = it } } }
+                Title("Single measurement")
+                Body("Measures processor, memory and storage. Scores can only be compared within this app.", Modifier.padding(vertical = 8.dp))
+                NeonButton("Start measurement", Modifier.fillMaxWidth(), step == null, Icons.Rounded.Timer) { go { step = "Start"; res = Benchmark.run { step = it } } }
             }
         }
         item {
             NeonCard {
-                Title("Voor en na een preset")
-                Body("Drie metingen voor en drie na het toepassen, ongeveer 30 seconden. De preset blijft daarna actief; herstellen kan bij Presets.", Modifier.padding(vertical = 8.dp))
+                Title("Before and after a preset")
+                Body("Three measurements before and three after applying, about 30 seconds. The preset stays active afterwards; restore it under Presets.", Modifier.padding(vertical = 8.dp))
                 Chips(options, pick, { it.name }) { pick = it }
                 Spacer(Modifier.height(8.dp))
-                NeonButton("Vergelijken", Modifier.fillMaxWidth(), step == null, Icons.Rounded.Balance) {
+                NeonButton("Compare", Modifier.fillMaxWidth(), step == null, Icons.Rounded.Balance) {
                     go {
                         cmp = null
-                        val b = List(3) { i -> Benchmark.run { s -> step = "Voor, meting ${i + 1}: $s" } }
-                        step = "${pick.name} toepassen"
+                        val b = List(3) { i -> Benchmark.run { s -> step = "Before, measurement ${i + 1}: $s" } }
+                        step = "Applying ${pick.name}"
                         applied = PresetEngine.apply(pick)
-                        delay(2000) // laat het systeem tot rust komen
-                        val a = List(3) { i -> Benchmark.run { s -> step = "Na, meting ${i + 1}: $s" } }
+                        delay(2000) // let the system settle
+                        val a = List(3) { i -> Benchmark.run { s -> step = "After, measurement ${i + 1}: $s" } }
                         cmp = pick.name to Benchmark.compare(b, a)
                     }
                 }
             }
         }
         step?.let { item { Loading(it) } }
-        err?.let { item { NeonCard { Body("Meting mislukt: $it", color = Neon.bad) } } }
+        err?.let { item { NeonCard { Body("Measurement failed: $it", color = Neon.bad) } } }
         cmp?.let { (n, l) ->
             item {
                 NeonCard(glow = true) {
-                    Title("Effect van $n")
+                    Title("Effect of $n")
                     l.forEach { RowItem(it.name, "%.1f → %.1f (%+.1f%%). %s".format(it.before, it.after, it.pct, it.verdict.text),
                         when (it.verdict) { Verdict.BETTER -> Icons.Rounded.TrendingUp; Verdict.WORSE -> Icons.Rounded.TrendingDown; else -> Icons.Rounded.DragHandle },
                         when (it.verdict) { Verdict.BETTER -> LocalAccent.current.main; Verdict.WORSE -> Neon.bad; else -> Neon.dim }) }
-                    Body("Toegepast: ${applied.count { it.status == Status.DONE || it.status == Status.ALREADY }} van ${applied.size} instellingen. Hz en animaties maken het toestel vloeiender, maar niet rekenkundig sneller.")
+                    Body("Applied: ${applied.count { it.status == Status.DONE || it.status == Status.ALREADY }} of ${applied.size} settings. Hz and animations make the device smoother, but not computationally faster.")
                 }
             }
         }
         res?.let { b ->
             item {
                 NeonCard(glow = true) {
-                    KeyValue("CPU, één kern", "%.0f punten".format(b.single)); KeyValue("CPU, alle kernen", "%.0f punten".format(b.multi))
-                    KeyValue("Geheugen kopiëren", "%.1f GB/s".format(b.memGbs)); KeyValue("Opslag schrijven", "%.0f MB/s".format(b.writeMbs)); KeyValue("Opslag lezen", "%.0f MB/s".format(b.readMbs))
-                    Body("Lezen kan hoger uitvallen doordat Android bestanden in het geheugen bewaart.")
+                    KeyValue("CPU, single core", "%.0f points".format(b.single)); KeyValue("CPU, all cores", "%.0f points".format(b.multi))
+                    KeyValue("Memory copy", "%.1f GB/s".format(b.memGbs)); KeyValue("Storage write", "%.0f MB/s".format(b.writeMbs)); KeyValue("Storage read", "%.0f MB/s".format(b.readMbs))
+                    Body("Reads can come out higher because Android keeps files in memory.")
                 }
             }
         }

@@ -4,6 +4,7 @@ build/
 local.properties
 .idea/
 *.iml
-# Ondertekening: nooit committen
+# Signing: never commit
 *.jks
 keystore.properties
+dist/

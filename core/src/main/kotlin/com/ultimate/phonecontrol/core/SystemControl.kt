@@ -20,49 +20,49 @@ import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** Eén instelling die presets kunnen aanpassen. Waarden zijn altijd gehele getallen. */
+/** One setting presets can change. Values are always integers. */
 enum class Knob(val label: String, val access: Access?, val range: List<Int> = listOf(0, 1), private val unit: String = "") {
-    BRIGHTNESS("Helderheid", Access.WRITE_SETTINGS, listOf(5, 10, 15, 25, 40, 50, 60, 75, 100), "%"),
-    AUTO_BRIGHTNESS("Automatische helderheid", Access.WRITE_SETTINGS),
-    TIMEOUT("Schermtime-out", Access.WRITE_SETTINGS, listOf(15, 30, 60, 120, 300, 600, 1800), " s"),
-    HAPTIC("Trillen bij aanraking", Access.WRITE_SETTINGS),
-    SYNC("Automatisch synchroniseren", null),
-    DND("Niet storen", Access.DND),
-    RINGER("Beltoonmodus", Access.DND, listOf(0, 1, 2)),
-    ANIMATION("Animatiesnelheid", Access.SECURE, listOf(0, 50, 75, 100), "%"),
-    BATTERY_SAVER("Batterijbesparing", Access.SECURE),
-    SAVER_TRIGGER("Batterijbesparing automatisch bij", Access.SECURE, listOf(0, 15, 20, 30, 50), "%"),
-    ADAPTIVE_BATTERY("Adaptieve batterij", Access.SECURE),
-    WIFI_SCAN("Wifi-scannen op achtergrond", Access.SECURE),
-    BLE_SCAN("Bluetooth-scannen op achtergrond", Access.SECURE),
-    MOBILE_ALWAYS_ON("Mobiele data actief naast wifi", Access.SECURE),
+    BRIGHTNESS("Brightness", Access.WRITE_SETTINGS, listOf(5, 10, 15, 25, 40, 50, 60, 75, 100), "%"),
+    AUTO_BRIGHTNESS("Automatic brightness", Access.WRITE_SETTINGS),
+    TIMEOUT("Screen timeout", Access.WRITE_SETTINGS, listOf(15, 30, 60, 120, 300, 600, 1800), " s"),
+    HAPTIC("Touch vibration", Access.WRITE_SETTINGS),
+    SYNC("Automatic sync", null),
+    DND("Do Not Disturb", Access.DND),
+    RINGER("Ringer mode", Access.DND, listOf(0, 1, 2)),
+    ANIMATION("Animation speed", Access.SECURE, listOf(0, 50, 75, 100), "%"),
+    BATTERY_SAVER("Battery saver", Access.SECURE),
+    SAVER_TRIGGER("Automatic battery saver", Access.SECURE, listOf(0, 15, 20, 30, 50), "%"),
+    ADAPTIVE_BATTERY("Adaptive battery", Access.SECURE),
+    WIFI_SCAN("Background Wi-Fi scanning", Access.SECURE),
+    BLE_SCAN("Background Bluetooth scanning", Access.SECURE),
+    MOBILE_ALWAYS_ON("Mobile data active alongside Wi-Fi", Access.SECURE),
     AOD("Always-on display", Access.SECURE),
-    PICKUP("Scherm wekken bij oppakken", Access.SECURE),
-    EXTRA_DIM("Extra dimmen", Access.SECURE),
-    LOCATION("Locatie", Access.SECURE),
-    DARK("Donkere modus", Access.SHELL, listOf(1, 2)),
-    REFRESH("Verversingssnelheid", Access.SHELL, listOf(60, 90, 120, 144, 999), " Hz"),
+    PICKUP("Wake display on pickup", Access.SECURE),
+    EXTRA_DIM("Extra dim", Access.SECURE),
+    LOCATION("Location", Access.SECURE),
+    DARK("Dark mode", Access.SHELL, listOf(1, 2)),
+    REFRESH("Refresh rate", Access.SHELL, listOf(60, 90, 120, 144, 999), " Hz"),
     BLUETOOTH("Bluetooth", Access.SHELL),
-    FAN("Ventilator", Access.SHELL, listOf(0, 1, 2, 3, 4, 5)),
-    FIXED_PERFORMANCE("Vaste prestatiemodus", Access.SHELL),
-    RESTRICT_UNUSED("Ongebruikte apps beperken", Access.SHELL);
+    FAN("Fan", Access.SHELL, listOf(0, 1, 2, 3, 4, 5)),
+    FIXED_PERFORMANCE("Fixed performance mode", Access.SHELL),
+    RESTRICT_UNUSED("Restrict unused apps", Access.SHELL);
 
     fun format(v: Int): String = when (this) {
-        FAN -> if (v == 0) "Uit" else "Stand $v van 5"
-        RINGER -> listOf("Stil", "Trillen", "Geluid").getOrElse(v) { "?" }
-        DARK -> when (v) { 2 -> "Aan"; 1 -> "Uit"; else -> "Automatisch" }
-        REFRESH -> when (v) { 999 -> "Maximaal"; SystemControl.UNSET -> "Standaard"; else -> "$v Hz" }
-        SAVER_TRIGGER -> if (v <= 0) "Uit" else "$v%"
-        TIMEOUT -> if (v >= 60) "${v / 60} min" else "$v s"
+        FAN -> if (v == 0) "Off" else "Level $v of 5"
+        RINGER -> listOf("Silent", "Vibrate", "Sound").getOrElse(v) { "?" }
+        DARK -> when (v) { 2 -> "On"; 1 -> "Off"; else -> "Automatic" }
+        REFRESH -> when (v) { 999 -> "Maximum"; SystemControl.UNSET -> "Default"; else -> "$v Hz" }
+        SAVER_TRIGGER -> if (v <= 0) "Off" else "$v%"
+        TIMEOUT -> if (v >= 86400) "Never" else if (v >= 60) "${v / 60} min" else "$v s"
         else -> when {
-            v == SystemControl.UNSET -> "Standaard"
-            range == listOf(0, 1) -> if (v == 1) "Aan" else "Uit"
+            v == SystemControl.UNSET -> "Default"
+            range == listOf(0, 1) -> if (v == 1) "On" else "Off"
             else -> "$v$unit"
         }
     }
 }
 
-/** Leest en schrijft systeeminstellingen, controleert het resultaat en meldt eerlijk wat er gebeurde. */
+/** Reads and writes system settings, checks the result and honestly reports what happened. */
 object SystemControl {
     const val UNSET = -1
     private val c get() = Core.app
@@ -73,18 +73,18 @@ object SystemControl {
         return d.supportedModes.maxOf { it.refreshRate }.roundToInt()
     }
 
-    /** Reden waarom dit toestel een instelling niet heeft; null als ze ondersteund is. */
+    /** Reason why this device lacks a setting; null if it is supported. */
     fun unsupported(k: Knob): String? = when (k) {
-        Knob.REFRESH -> if (maxRefresh <= 61) "Dit scherm ondersteunt alleen $maxRefresh Hz" else null
-        Knob.FAN -> if (!RedMagic.detected) "Alleen op REDMAGIC-toestellen met ventilator" else null
-        Knob.EXTRA_DIM -> if (Build.VERSION.SDK_INT < 31) "Vereist Android 12 of nieuwer" else null
-        Knob.DARK -> if (Build.VERSION.SDK_INT < 29) "Vereist Android 10 of nieuwer" else null
-        Knob.ADAPTIVE_BATTERY, Knob.RESTRICT_UNUSED -> if (Build.VERSION.SDK_INT < 28) "Vereist Android 9 of nieuwer" else null
-        Knob.FIXED_PERFORMANCE -> if (Build.VERSION.SDK_INT < 30) "Vereist Android 11 of nieuwer" else null
+        Knob.REFRESH -> if (maxRefresh <= 61) "This display only supports $maxRefresh Hz" else null
+        Knob.FAN -> if (!RedMagic.detected) "Only on REDMAGIC devices with a fan" else null
+        Knob.EXTRA_DIM -> if (Build.VERSION.SDK_INT < 31) "Requires Android 12 or newer" else null
+        Knob.DARK -> if (Build.VERSION.SDK_INT < 29) "Requires Android 10 or newer" else null
+        Knob.ADAPTIVE_BATTERY, Knob.RESTRICT_UNUSED -> if (Build.VERSION.SDK_INT < 28) "Requires Android 9 or newer" else null
+        Knob.FIXED_PERFORMANCE -> if (Build.VERSION.SDK_INT < 30) "Requires Android 11 or newer" else null
         else -> null
     }
 
-    /** Null betekent: deze waarde kan niet gelezen worden. */
+    /** Null means: this value cannot be read. */
     suspend fun read(k: Knob): Int? = withContext(Dispatchers.IO) {
         runCatching {
             when (k) {
@@ -133,7 +133,7 @@ object SystemControl {
     }
 
     private suspend fun get(table: String, key: String): Int {
-        // Sommige sleutels zijn voor gewone apps afgeschermd; dan lezen we ze via de shell.
+        // Some keys are restricted for regular apps; then we read them through the shell.
         val direct = runCatching {
             if (table == "global") Settings.Global.getString(cr, key) else Settings.Secure.getString(cr, key)
         }
@@ -158,29 +158,29 @@ object SystemControl {
         val label = "${k.label}: ${k.format(v)}"
         unsupported(k)?.let { return@withContext Outcome(label, Status.UNSUPPORTED, it) }
         val before = read(k)
-        if (before != null && same(k, before, v)) return@withContext Outcome(label, Status.ALREADY, "Stond al goed")
-        // Van trillen naar geluid mag zonder extra toegang; alleen stil raakt Niet storen.
+        if (before != null && same(k, before, v)) return@withContext Outcome(label, Status.ALREADY, "Already set")
+        // Vibrate to sound is allowed without extra access; only silent affects Do Not Disturb.
         val needed = if (k == Knob.RINGER && v != 0 && before != 0) null else k.access
-        if (needed != null && !needed.granted()) return@withContext Outcome(label, Status.NEEDS_ACCESS, "Vereist: ${needed.title}", needed)
-        val error = runCatching { if (write(k, v)) null else "Android weigerde de wijziging" }.getOrElse { it.message ?: "Onbekende fout" }
+        if (needed != null && !needed.granted()) return@withContext Outcome(label, Status.NEEDS_ACCESS, "Requires: ${needed.title}", needed)
+        val error = runCatching { if (write(k, v)) null else "Android refused the change" }.getOrElse { it.message ?: "Unknown error" }
         if (error != null) return@withContext Outcome(label, Status.FAILED, error)
-        if (k == Knob.FIXED_PERFORMANCE) return@withContext Outcome(label, Status.DONE, "Opdracht geaccepteerd; Android laat de status niet teruglezen")
+        if (k == Knob.FIXED_PERFORMANCE) return@withContext Outcome(label, Status.DONE, "Command accepted; Android does not allow reading the state back")
         var now = read(k)
-        repeat(8) { if (now != null && !same(k, now!!, v)) { delay(150); now = read(k) } }
+        repeat(if (k == Knob.BLUETOOTH) 25 else 8) { if (now != null && !same(k, now!!, v)) { delay(150); now = read(k) } }
         when {
             now == null || same(k, now!!, v) -> Outcome(label, Status.DONE, before?.let { "Was: ${k.format(it)}" } ?: "")
-            k == Knob.BATTERY_SAVER && v == 1 -> Outcome(label, Status.FAILED, "Android zet dit niet aan tijdens het laden")
-            else -> Outcome(label, Status.FAILED, "Het toestel hield de oude waarde aan (${k.format(now!!)})")
+            k == Knob.BATTERY_SAVER && v == 1 -> Outcome(label, Status.FAILED, "Android does not turn this on while charging")
+            else -> Outcome(label, Status.FAILED, "The device kept the old value (${k.format(now!!)})")
         }
     }
 
-    /** Schrijft een waarde zonder vooraf te vergelijken en controleert die. Geeft de fout terug, of null bij succes. */
+    /** Writes a value without comparing first and verifies it. Returns the error, or null on success. */
     suspend fun rewrite(k: Knob, v: Int): String? = withContext(Dispatchers.IO) {
-        val err = runCatching { if (write(k, v)) null else "Android weigerde de wijziging" }.getOrElse { it.message ?: "Onbekende fout" }
+        val err = runCatching { if (write(k, v)) null else "Android refused the change" }.getOrElse { it.message ?: "Unknown error" }
         if (err != null) return@withContext err
         var now = read(k)
         repeat(5) { if (now != null && !same(k, now!!, v)) { delay(150); now = read(k) } }
-        if (now == null || same(k, now!!, v)) null else "Het toestel hield ${k.format(now!!)} aan"
+        if (now == null || same(k, now!!, v)) null else "The device stayed at ${k.format(now!!)}"
     }
 
     private fun same(k: Knob, a: Int, b: Int) = when {
@@ -214,13 +214,18 @@ object SystemControl {
             else -> put("system", "peak_refresh_rate", "$v.0") && put("system", "min_refresh_rate", null)
         }
         Knob.FAN -> RedMagic.setFan(v)
-        Knob.BLUETOOTH -> Shell.exec("svc", "bluetooth", if (v == 1) "enable" else "disable").ok
+        Knob.BLUETOOTH -> {
+            // The exit code is unreliable across Android versions; reading back decides whether it worked.
+            if (Build.VERSION.SDK_INT >= 33) Shell.exec("cmd", "bluetooth_manager", if (v == 1) "enable" else "disable")
+            else Shell.exec("svc", "bluetooth", if (v == 1) "enable" else "disable")
+            true
+        }
         Knob.FIXED_PERFORMANCE -> Shell.exec("cmd", "power", "set-fixed-performance-mode-enabled", if (v == 1) "true" else "false").ok
         Knob.RESTRICT_UNUSED -> restrictUnused(v == 1)
         else -> stored(k)!!.let { (t, key) -> put(t, key, if (v == UNSET) null else "$v") }
     }
 
-    /** Sommige merken volgen een eigen sleutel. Alleen aanpassen als het toestel die sleutel al met een Hz-waarde gebruikt. */
+    /** Some brands use their own key. Only change it if the device already uses that key with a Hz value. */
     private suspend fun vendorRefresh(v: Int): Boolean {
         for ((table, key) in DeviceProfiles.current.refreshKeys) {
             val now = Shell.exec("settings", "get", table, key).out.trim().toFloatOrNull()?.toInt() ?: continue
@@ -233,8 +238,8 @@ object SystemControl {
         val bucket = if (!on) "rare" else if (Build.VERSION.SDK_INT >= 30) "restricted" else "rare"
         val targets = if (on) AppsRepo.load().filter { it.unused && !it.protectedApp }.map { it.pkg }.toSet()
             else Core.prefs.get(Prefs.RESTRICTED)
-        if (on && !Access.USAGE.granted()) error("Vereist ook gebruikstoegang om ongebruikte apps te herkennen")
-        if (on && targets.isEmpty()) error("Geen ongebruikte apps gevonden om te beperken")
+        if (on && !Access.USAGE.granted()) error("Also requires usage access to recognize unused apps")
+        if (on && targets.isEmpty()) error("No unused apps found to restrict")
         val done = targets.filter { Shell.exec("am", "set-standby-bucket", it, bucket).ok }.toSet()
         Core.prefs.set(Prefs.RESTRICTED, if (on) done else emptySet())
         return !on || done.isNotEmpty()
@@ -245,7 +250,7 @@ object SystemControl {
     }
 }
 
-/** Past wijzigingen toe als transacties en bewaart de oorspronkelijke waarden, zodat alles terug te draaien is. */
+/** Applies changes as transactions and keeps the original values, so everything can be reverted. */
 object PresetEngine {
     private val lock = Mutex()
 
@@ -253,11 +258,11 @@ object PresetEngine {
         val before = SystemControl.read(k) ?: if (k == Knob.FIXED_PERFORMANCE) 0 else null
         var r = SystemControl.apply(k, v)
         if (r.status == Status.FAILED && before != null) {
-            // Mislukt maar mogelijk half doorgevoerd: zet de oude waarde automatisch terug.
+            // Failed but possibly half applied: automatically put the old value back.
             val now = SystemControl.read(k)
             if (now != null && now != before) {
                 val back = SystemControl.rewrite(k, before) == null
-                r = r.copy(detail = r.detail + if (back) "; oude waarde automatisch hersteld" else "; herstel mislukt, controleer dit zelf")
+                r = r.copy(detail = r.detail + if (back) "; old value restored automatically" else "; restore failed, please check this yourself")
             }
         }
         if (track && r.status == Status.DONE && before != null) {
@@ -266,33 +271,33 @@ object PresetEngine {
         }
         if (r.status != Status.ALREADY)
             Core.db.dao().add(Tx(time = System.currentTimeMillis(), source = source, knob = k.name, oldValue = before, newValue = v,
-                status = r.status.name, detail = r.detail, access = k.access?.title ?: "Geen"))
+                status = r.status.name, detail = r.detail, access = k.access?.title ?: "None"))
         return r
     }
 
     suspend fun apply(p: Preset): List<Outcome> = lock.withLock {
-        val results = p.values.map { (k, v) -> change(k, v, p.name) }
+        val results = p.relevant().map { (k, v) -> change(k, v, p.name) }
         if (results.any { it.status == Status.DONE || it.status == Status.ALREADY }) Core.prefs.set(Prefs.ACTIVE_PRESET, p.id)
         Core.db.dao().trimTx()
         results
     }
 
-    suspend fun applyOne(k: Knob, v: Int, source: String = "Handmatig"): Outcome = lock.withLock { change(k, v, source) }
+    suspend fun applyOne(k: Knob, v: Int, source: String = "Manual"): Outcome = lock.withLock { change(k, v, source) }
 
-    /** Draait precies één eerdere wijziging terug. */
+    /** Reverts exactly one earlier change. */
     suspend fun revert(t: Tx): Outcome = lock.withLock {
         val k = Knob.entries.find { it.name == t.knob }
         val old = t.oldValue
-        if (k == null || old == null) return@withLock Outcome(t.knob, Status.UNSUPPORTED, "De oude waarde is niet bekend")
-        val r = change(k, old, "Terugdraaien")
+        if (k == null || old == null) return@withLock Outcome(t.knob, Status.UNSUPPORTED, "The old value is unknown")
+        val r = change(k, old, "Revert")
         if (r.status == Status.DONE || r.status == Status.ALREADY) Core.db.dao().markReverted(t.id)
         r
     }
 
     suspend fun restore(): List<Outcome> = lock.withLock {
         val base = decodeKnobs(Core.prefs.get(Prefs.BASELINE))
-        // Handmatige helderheid pas zetten nadat de automatische stand is hersteld.
-        val results = base.entries.sortedBy { it.key == Knob.BRIGHTNESS }.map { (k, v) -> k to change(k, v, "Herstel", track = false) }
+        // Only set manual brightness after the automatic mode is restored.
+        val results = base.entries.sortedBy { it.key == Knob.BRIGHTNESS }.map { (k, v) -> k to change(k, v, "Restore", track = false) }
         val left = results.filter { it.second.status == Status.FAILED || it.second.status == Status.NEEDS_ACCESS }.map { it.first }
         Core.prefs.set(Prefs.BASELINE, encodeKnobs(base.filterKeys { it in left }))
         Core.prefs.set(Prefs.ACTIVE_PRESET, "")

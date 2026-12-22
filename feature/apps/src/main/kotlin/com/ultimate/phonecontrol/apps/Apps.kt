@@ -27,8 +27,8 @@ import java.io.File
 import java.text.DateFormat
 import java.util.Date
 
-private enum class Filter(val t: String) { USER("Gebruiker"), SYSTEM("Systeem"), UNUSED("Ongebruikt"), DISABLED("Uitgeschakeld"), GAMES("Games") }
-private enum class Sort(val t: String) { NAME("Naam"), SIZE("Grootte"), CACHE("Cache"), LAST("Langst ongebruikt"), TIME("Meest gebruikt") }
+private enum class Filter(val t: String) { USER("User"), SYSTEM("System"), UNUSED("Unused"), DISABLED("Disabled"), GAMES("Games") }
+private enum class Sort(val t: String) { NAME("Name"), SIZE("Size"), CACHE("Cache"), LAST("Longest unused"), TIME("Most used") }
 
 @Composable
 fun AppIcon(pkg: String, size: Int = 40) {
@@ -42,7 +42,7 @@ fun AppsScreen() {
     val tick = rememberResumeTick()
     val nav = LocalNav.current
     val c = LocalContext.current
-    val scope = rememberCoroutineScope()
+    val scope = Core.actions
     val days by Core.prefs.flow(Prefs.UNUSED_DAYS).collectAsStateWithLifecycle(30)
     val apps by produceState<List<AppRow>?>(null, tick, days) { value = AppsRepo.load() }
     var filter by remember { mutableStateOf(Filter.USER) }
@@ -56,33 +56,33 @@ fun AppsScreen() {
     }
     Page("Apps", back = false) {
         item { AccessCard(Access.USAGE, tick) }
-        item { OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth(), placeholder = { Text("Zoek op naam of pakket") }, leadingIcon = { Icon(Icons.Rounded.Search, null) }, singleLine = true, shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)) }
+        item { OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth(), placeholder = { Text("Search by name or package") }, leadingIcon = { Icon(Icons.Rounded.Search, null) }, singleLine = true, shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)) }
         item { Chips(Filter.entries, filter, { it.t }) { filter = it } }
         item { Chips(Sort.entries, sort, { it.t }) { sort = it } }
-        if (filter == Filter.UNUSED) item { Chips(listOf(14, 30, 60, 90), days, { "$it dagen" }) { scope.launch { Core.prefs.set(Prefs.UNUSED_DAYS, it) } } }
-        if (apps == null) item { Loading("Apps laden") }
+        if (filter == Filter.UNUSED) item { Chips(listOf(14, 30, 60, 90), days, { "$it days" }) { scope.launch { Core.prefs.set(Prefs.UNUSED_DAYS, it) } } }
+        if (apps == null) item { Loading("Loading apps") }
         else item { Body("${list.size} apps, ${list.sumOf { it.totalBytes }.asBytes()}") }
         items(list, { it.pkg }) { r ->
             NeonCard(onClick = { nav("app/${r.pkg}") }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     AppIcon(r.pkg); Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Title(r.label + if (r.enabled) "" else " (uit)")
+                        Title(r.label + if (r.enabled) "" else " (off)")
                         Body(when (sort) {
                             Sort.CACHE -> "Cache ${r.cacheBytes.asBytes()}"
-                            Sort.LAST -> r.lastUsed?.let { "Laatst gebruikt ${DateFormat.getDateInstance().format(Date(it))}" } ?: "Geen gebruik bekend"
-                            Sort.TIME -> "${r.weekMs.asDuration()} in 7 dagen"
+                            Sort.LAST -> r.lastUsed?.let { "Last used ${DateFormat.getDateInstance().format(Date(it))}" } ?: "No known usage"
+                            Sort.TIME -> "${r.weekMs.asDuration()} in 7 days"
                             else -> r.totalBytes.asBytes()
                         })
                     }
-                    if (r.protectedApp) Icon(Icons.Rounded.Shield, "Beschermde app", tint = Neon.dim)
+                    if (r.protectedApp) Icon(Icons.Rounded.Shield, "Protected app", tint = Neon.dim)
                 }
             }
         }
         item {
             NeonCard {
-                RowItem("Standaardlauncher", "Startscherm-app kiezen", Icons.Rounded.Home) { c.openSettings(Settings.ACTION_HOME_SETTINGS) }
-                RowItem("Standaardapps", "Browser, telefoon en berichten", Icons.Rounded.Apps) { c.openSettings(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS) }
+                RowItem("Default launcher", "Choose the home app", Icons.Rounded.Home) { c.openSettings(Settings.ACTION_HOME_SETTINGS) }
+                RowItem("Default apps", "Browser, phone and messages", Icons.Rounded.Apps) { c.openSettings(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS) }
             }
         }
     }
@@ -92,7 +92,7 @@ fun AppsScreen() {
 fun AppDetailScreen(pkg: String) {
     val tick = rememberResumeTick()
     val c = LocalContext.current
-    val scope = rememberCoroutineScope()
+    val scope = Core.actions
     val back = LocalBack.current
     var reload by remember { mutableIntStateOf(0) }
     var loaded by remember { mutableStateOf(false) }
@@ -100,42 +100,42 @@ fun AppDetailScreen(pkg: String) {
     val perms = remember(tick) { AppsRepo.permissions(pkg) }
     var out by remember { mutableStateOf<Outcome?>(null) }
     var ask by remember { mutableStateOf<Pair<String, suspend () -> Outcome>?>(null) }
-    ask?.let { (t, f) -> Confirm(t, "Dit voert een systeemopdracht uit via Shizuku of root.", "Doorgaan", onDismiss = { ask = null }) { scope.launch { out = f(); reload++ } } }
+    ask?.let { (t, f) -> Confirm(t, "This runs a system command through Shizuku or root.", "Continue", onDismiss = { ask = null }) { scope.launch { out = f(); reload++ } } }
     val r = app
     Page(r?.label ?: "App") {
-        if (r == null) { item { if (loaded) NeonCard { Body("Deze app is niet meer geïnstalleerd."); GhostButton("Terug") { back() } } else Loading("Laden") }; return@Page }
+        if (r == null) { item { if (loaded) NeonCard { Body("This app is no longer installed."); GhostButton("Back") { back() } } else Loading("Loading") }; return@Page }
         item {
             NeonCard {
-                Row(verticalAlignment = Alignment.CenterVertically) { AppIcon(pkg, 56); Spacer(Modifier.width(14.dp)); Column { Title(r.label); Body(pkg); Body("Versie ${r.version}, doel-API ${r.targetSdk}") } }
+                Row(verticalAlignment = Alignment.CenterVertically) { AppIcon(pkg, 56); Spacer(Modifier.width(14.dp)); Column { Title(r.label); Body(pkg); Body("Version ${r.version}, target API ${r.targetSdk}") } }
                 Spacer(Modifier.height(8.dp))
-                KeyValue("Soort", if (r.system) "Systeemapp" else "Gebruikersapp"); KeyValue("App", r.appBytes.asBytes())
-                KeyValue("Gegevens", r.dataBytes.asBytes()); KeyValue("Waarvan cache", r.cacheBytes.asBytes())
-                KeyValue("Gebruik, 7 dagen", r.weekMs.asDuration()); KeyValue("Geïnstalleerd", DateFormat.getDateInstance().format(Date(r.installed)))
-                KeyValue("Bijgewerkt", DateFormat.getDateInstance().format(Date(r.updated)))
+                KeyValue("Kind", if (r.system) "System app" else "User app"); KeyValue("App", r.appBytes.asBytes())
+                KeyValue("Data", r.dataBytes.asBytes()); KeyValue("Of which cache", r.cacheBytes.asBytes())
+                KeyValue("Usage, 7 days", r.weekMs.asDuration()); KeyValue("Installed", DateFormat.getDateInstance().format(Date(r.installed)))
+                KeyValue("Updated", DateFormat.getDateInstance().format(Date(r.updated)))
             }
         }
         out?.let { item { NeonCard(glow = true) { OutcomeRow(it) } } }
         item {
             NeonCard {
-                if (r.launchable && pkg != c.packageName) RowItem("Openen", icon = Icons.Rounded.PlayArrow) { AppsRepo.launch(pkg) }
-                RowItem("App-info", "Cache, opslag, batterij en permissies", Icons.Rounded.Info) { AppsRepo.openInfo(pkg) }
-                RowItem("APK delen", "Kopie van het basisbestand; apps met splits zijn daarmee niet compleet", Icons.Rounded.Share) {
+                if (r.launchable && pkg != c.packageName) RowItem("Open", icon = Icons.Rounded.PlayArrow) { AppsRepo.launch(pkg) }
+                RowItem("App info", "Cache, storage, battery and permissions", Icons.Rounded.Info) { AppsRepo.openInfo(pkg) }
+                RowItem("Share APK", "Copy of the base file; apps with splits are not complete this way", Icons.Rounded.Share) {
                     scope.launch {
                         val f = withContext(Dispatchers.IO) { runCatching { File(c.cacheDir, "shared").apply { mkdirs() }.resolve("$pkg.apk").also { File(r.apkPath).copyTo(it, true) } }.getOrNull() }
-                        if (f == null) c.toast("Kopiëren mislukt") else c.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("application/vnd.android.package-archive")
-                            .putExtra(Intent.EXTRA_STREAM, FileProvider.getUriForFile(c, "${c.packageName}.files", f)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "APK delen"))
+                        if (f == null) c.toast("Copying failed") else c.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("application/vnd.android.package-archive")
+                            .putExtra(Intent.EXTRA_STREAM, FileProvider.getUriForFile(c, "${c.packageName}.files", f)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share APK"))
                     }
                 }
-                if (r.protectedApp) Body("Dit is een essentiële app. Uitschakelen, stoppen en verwijderen zijn hier geblokkeerd.")
+                if (r.protectedApp) Body("This is an essential app. Disabling, stopping and uninstalling are blocked here.")
                 else {
-                    RowItem("Geforceerd stoppen", "Vereist Shizuku of root", Icons.Rounded.StopCircle) { ask = "${r.label} stoppen?" to { AppsRepo.forceStop(r) } }
-                    RowItem(if (r.enabled) "Uitschakelen" else "Inschakelen", "Omkeerbaar; vereist Shizuku of root", Icons.Rounded.PowerSettingsNew) { ask = "${r.label} ${if (r.enabled) "uitschakelen" else "inschakelen"}?" to { AppsRepo.setEnabled(r, !r.enabled) } }
-                    if (!r.system) RowItem("Verwijderen", "Android vraagt om bevestiging", Icons.Rounded.Delete, Neon.bad) { AppsRepo.uninstall(pkg) }
+                    RowItem("Force stop", "Requires Shizuku or root", Icons.Rounded.StopCircle) { ask = "Stop ${r.label}?" to { AppsRepo.forceStop(r) } }
+                    RowItem(if (r.enabled) "Disable" else "Enable", "Reversible; requires Shizuku or root", Icons.Rounded.PowerSettingsNew) { ask = "${if (r.enabled) "Disable" else "Enable"} ${r.label}?" to { AppsRepo.setEnabled(r, !r.enabled) } }
+                    if (!r.system) RowItem("Uninstall", "Android asks for confirmation", Icons.Rounded.Delete, Neon.bad) { AppsRepo.uninstall(pkg) }
                 }
-                RowItem("Vooraf compileren", "Kan opstarten versnellen; vereist Shizuku of root", Icons.Rounded.RocketLaunch) { ask = "${r.label} compileren?" to { AppsRepo.compile(r) } }
+                RowItem("Precompile", "Can speed up launching; requires Shizuku or root", Icons.Rounded.RocketLaunch) { ask = "Compile ${r.label}?" to { AppsRepo.compile(r) } }
             }
         }
-        item { Head("Permissies (${perms.count { it.granted }} van ${perms.size} toegestaan)") }
-        item { NeonCard { if (perms.isEmpty()) Body("Deze app vraagt geen permissies.") else perms.forEach { p -> RowItem(p.label, listOfNotNull(if (p.granted) "Toegestaan" else "Niet toegestaan", "gevoelig".takeIf { p.dangerous }).joinToString(", "), if (p.granted) Icons.Rounded.CheckCircle else Icons.Rounded.RemoveCircleOutline, if (p.granted && p.dangerous) Neon.warn else Neon.dim) } } }
+        item { Head("Permissions (${perms.count { it.granted }} of ${perms.size} allowed)") }
+        item { NeonCard { if (perms.isEmpty()) Body("This app requests no permissions.") else perms.forEach { p -> RowItem(p.label, listOfNotNull(if (p.granted) "Allowed" else "Not allowed", "sensitive".takeIf { p.dangerous }).joinToString(", "), if (p.granted) Icons.Rounded.CheckCircle else Icons.Rounded.RemoveCircleOutline, if (p.granted && p.dangerous) Neon.warn else Neon.dim) } } }
     }
 }

@@ -25,7 +25,7 @@ import kotlinx.coroutines.flow.Flow
     @PrimaryKey val type: String, val enabled: Boolean, val threshold: Int, val presetId: String = "",
     val startMin: Int = 0, val endMin: Int = 0,
 )
-/** Eén controleerbare wijziging: wat, waarom, oude en nieuwe waarde, resultaat en of ze is teruggedraaid. */
+/** One verifiable change: what, why, old and new value, result and whether it was reverted. */
 @Entity data class Tx(
     @PrimaryKey(autoGenerate = true) val id: Long = 0, val time: Long, val source: String, val knob: String,
     val oldValue: Int?, val newValue: Int, val status: String, val detail: String, val access: String, val reverted: Boolean = false,

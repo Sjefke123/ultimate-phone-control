@@ -26,13 +26,13 @@ data class ShellState(
     val rootGranted: Boolean = false,
 ) {
     val label get() = when {
-        rootGranted -> "Root-modus"
-        shizukuGranted -> "Shizuku-modus"
-        else -> "Standaardmodus (zonder root)"
+        rootGranted -> "Root mode"
+        shizukuGranted -> "Shizuku mode"
+        else -> "Standard mode (no root)"
     }
 }
 
-/** Voert vaste systeemcommando's uit via Shizuku of root. Zonder een van beide doet dit niets. */
+/** Runs fixed system commands through Shizuku or root. Without either, this does nothing. */
 object Shell {
     const val SHIZUKU_PKG = "moe.shizuku.privileged.api"
     private const val REQ = 7001
@@ -58,7 +58,7 @@ object Shell {
         Shizuku.addBinderDeadListener { service = null; refresh() }
         Shizuku.addRequestPermissionResultListener { _, _ -> refresh() }
         refresh()
-        // Root alleen gebruiken als de gebruiker dit eerder expliciet heeft ingeschakeld.
+        // Only use root if the user explicitly enabled it before.
         Core.scope.launch { if (Core.prefs.get(Prefs.USE_ROOT)) requestRoot() }
     }
 
@@ -74,7 +74,7 @@ object Shell {
         if (granted && service == null) runCatching { Shizuku.bindUserService(args, connection) }
     }
 
-    /** False wanneer Shizuku niet draait. */
+    /** False when Shizuku is not running. */
     fun requestShizuku(): Boolean {
         refresh()
         if (!_state.value.shizukuRunning) return false
@@ -104,10 +104,10 @@ object Shell {
                     withTimeoutOrNull(8000) { while (service == null) delay(50) }
                 }
                 val raw = runCatching { service?.exec(arrayOf(*cmd)) }.getOrNull()
-                    ?: return@withContext ShellResult(-1, "Shizuku-service niet bereikbaar")
+                    ?: return@withContext ShellResult(-1, "Shizuku service not reachable")
                 ShellResult(raw.substringBefore('\n').toIntOrNull() ?: -1, raw.substringAfter('\n', ""))
             }
-            else -> ShellResult(-1, "Geen Shizuku of root actief")
+            else -> ShellResult(-1, "No Shizuku or root active")
         }
     }
 
@@ -127,14 +127,14 @@ object Shell {
             ShellResult(p.exitValue(), sb.toString().trim())
         } else {
             p.destroyForcibly()
-            ShellResult(-1, "Time-out")
+            ShellResult(-1, "Timed out")
         }
     } catch (e: Exception) {
-        ShellResult(-1, e.message ?: "Uitvoeren mislukt")
+        ShellResult(-1, e.message ?: "Execution failed")
     }
 }
 
-/** Draait in het Shizuku-proces met shell-rechten. */
+/** Runs in the Shizuku process with shell privileges. */
 class ShellService : IShellService.Stub() {
     override fun destroy() { System.exit(0) }
     override fun exec(cmd: Array<String>): String = Shell.run(cmd.toList()).let { "${it.code}\n${it.out}" }

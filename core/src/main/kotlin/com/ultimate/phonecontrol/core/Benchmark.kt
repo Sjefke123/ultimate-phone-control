@@ -7,10 +7,10 @@ import java.io.RandomAccessFile
 import kotlin.math.sqrt
 
 data class Bench(val single: Float, val multi: Float, val memGbs: Float, val writeMbs: Float, val readMbs: Float) {
-    fun metrics() = listOf("CPU, één kern" to single, "CPU, alle kernen" to multi, "Geheugen" to memGbs, "Opslag schrijven" to writeMbs)
+    fun metrics() = listOf("CPU, single core" to single, "CPU, all cores" to multi, "Memory" to memGbs, "Storage write" to writeMbs)
 }
 
-enum class Verdict(val text: String) { BETTER("Aantoonbaar sneller"), WORSE("Aantoonbaar trager"), NONE("Geen aantoonbaar verschil") }
+enum class Verdict(val text: String) { BETTER("Demonstrably faster"), WORSE("Demonstrably slower"), NONE("No demonstrable difference") }
 data class Comparison(val name: String, val before: Float, val after: Float, val verdict: Verdict) { val pct get() = if (before == 0f) 0f else (after - before) * 100 / before }
 
 object Benchmark {
@@ -29,18 +29,18 @@ object Benchmark {
     }
 
     suspend fun run(ms: Long = 1200, onStep: (String) -> Unit = {}): Bench = withContext(Dispatchers.Default) {
-        onStep("Eén kern"); cpu(200)
+        onStep("Single core"); cpu(200)
         val single = cpu(ms) / ms.toFloat()
-        onStep("Alle kernen")
+        onStep("All cores")
         val sums = LongArray(Runtime.getRuntime().availableProcessors())
         sums.indices.map { i -> Thread { sums[i] = cpu(ms) }.apply { start() } }.forEach { it.join() }
-        onStep("Geheugen")
+        onStep("Memory")
         val src = ByteArray(16 shl 20) { it.toByte() }
         val dst = ByteArray(16 shl 20)
         val t0 = System.nanoTime()
         repeat(24) { System.arraycopy(src, 0, dst, 0, src.size) }
         val mem = 24f * src.size / (System.nanoTime() - t0)
-        onStep("Opslag")
+        onStep("Storage")
         val f = File(Core.app.cacheDir, "bench.bin")
         try {
             val buf = ByteArray(4 shl 20).also { java.util.Random(1).nextBytes(it) }
@@ -53,7 +53,7 @@ object Benchmark {
         } finally { f.delete() }
     }
 
-    /** Pas een verschil als alle metingen gescheiden liggen én het groter is dan 3%: anders is het meetruis. */
+    /** Only a difference if all measurements are separated and it exceeds 3%: otherwise it is noise. */
     fun compare(before: List<Bench>, after: List<Bench>): List<Comparison> = before.first().metrics().indices.map { i ->
         val b = before.map { it.metrics()[i].second }.sorted()
         val a = after.map { it.metrics()[i].second }.sorted()

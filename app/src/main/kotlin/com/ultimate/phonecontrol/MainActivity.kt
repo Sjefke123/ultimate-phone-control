@@ -70,7 +70,7 @@ import kotlinx.coroutines.launch
 class App : Application() {
     override fun onCreate() {
         super.onCreate()
-        // Het Shizuku-hulpproces laadt deze klasse ook; daar hoeft niets te starten.
+        // The Shizuku helper process loads this class too; nothing needs to start there.
         val crash = getSharedPreferences("crash", Context.MODE_PRIVATE)
         val old = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
@@ -90,7 +90,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         if (b == null) route.value = intent.getStringExtra("route")
         val crash = getSharedPreferences("crash", MODE_PRIVATE)
-        // Na twee crashes op rij start de app zonder animaties en eigen achtergrond.
+        // After two crashes in a row the app starts without animations and custom background.
         val safe = crash.getInt("n", 0) >= 2
         setContent {
             LaunchedEffect(Unit) { delay(8000); crash.edit().putInt("n", 0).apply() }
@@ -113,7 +113,7 @@ class MainActivity : ComponentActivity() {
 }
 
 private val tabs = listOf(Triple("home", "Home", Icons.Rounded.Home), Triple("cleaner", "Cleaner", Icons.Rounded.CleaningServices), Triple("apps", "Apps", Icons.Rounded.Apps),
-    Triple("gaming", "Gaming", Icons.Rounded.SportsEsports), Triple("more", "Alles", Icons.Rounded.GridView))
+    Triple("gaming", "Gaming", Icons.Rounded.SportsEsports), Triple("more", "All", Icons.Rounded.GridView))
 private val routes = tabs.map { it.first }.toSet() + setOf("result", "reports", "presets", "performance", "redmagic", "benchmark", "latency", "battery", "settings", "automation", "history", "advanced",
     "permissions", "backup", "themes", "diagnostics", "hardware", "privacy", "network", "files", "screenshots", "clipboard", "qr", "quick")
 
@@ -123,10 +123,10 @@ private fun Root(go: String?, consumed: () -> Unit) {
     val entry by nav.currentBackStackEntryAsState()
     val here = entry?.destination?.route
     fun open(r: String) {
-        if (tabs.any { it.first == r }) nav.navigate(r) { popUpTo(nav.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true }
+        if (tabs.any { it.first == r }) nav.navigate(r) { popUpTo(nav.graph.findStartDestination().id); launchSingleTop = true }
         else nav.navigate(r) { launchSingleTop = true }
     }
-    // Andere apps kunnen deze activiteit openen: alleen bekende schermen toestaan.
+    // Other apps can open this activity: only allow known screens.
     LaunchedEffect(go) { if (go != null) { if (go in routes) open(go); consumed() } }
     CompositionLocalProvider(LocalNav provides { open(it) }, LocalBack provides { nav.popBackStack() }) {
         Scaffold(containerColor = Color.Transparent, contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0), bottomBar = {

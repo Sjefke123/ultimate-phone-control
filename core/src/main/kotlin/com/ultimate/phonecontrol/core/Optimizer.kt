@@ -10,16 +10,16 @@ import kotlinx.coroutines.flow.channelFlow
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Acties die de grote knop zelfstandig mag uitvoeren. De gebruiker kiest ze vooraf. */
+/** Actions the big button may perform on its own. The user chooses them in advance. */
 enum class OneClick(val title: String, val desc: String, val access: Access?, val default: Boolean) {
-    OWN_CACHE("Eigen cache wissen", "Wist alleen de cache van deze app.", null, true),
-    CLEAN_JUNK("Veilige rommel verwijderen", "Tijdelijke bestanden, cachemappen en lege mappen op gedeelde opslag. Nooit foto's, video's of documenten.", Access.ALL_FILES, false),
-    TRIM_CACHES("App-caches opschonen", "Android wist de cache van alle apps. Apps starten daarna één keer iets trager.", Access.SHELL, true),
-    TIMEOUT("Schermtime-out verkorten", "Naar 1 minuut, alleen als die nu langer is.", Access.WRITE_SETTINGS, true),
-    AUTO_BRIGHT("Automatische helderheid", "Zet automatische helderheid aan.", Access.WRITE_SETTINGS, true),
-    ANIMATIONS("Snellere animaties", "Systeemanimaties naar 50%, alleen als ze langzamer zijn.", Access.SECURE, true),
-    BG_SCANS("Achtergrondscans uit", "Stopt wifi- en bluetooth-scans terwijl die radio's uit staan. Locatie kan binnenshuis minder precies worden.", Access.SECURE, true),
-    RESTRICT("Ongebruikte apps beperken", "Beperkt achtergrondactiviteit. Meldingen van die apps kunnen later komen.", Access.SHELL, false);
+    OWN_CACHE("Clear own cache", "Only clears this app's cache.", null, true),
+    CLEAN_JUNK("Delete safe junk", "Temporary files, cache folders and empty folders on shared storage. Never photos, videos or documents.", Access.ALL_FILES, false),
+    TRIM_CACHES("Clear app caches", "Android clears the cache of all apps. Apps then start a little slower once.", Access.SHELL, true),
+    TIMEOUT("Shorten screen timeout", "To 1 minute, only if it is longer now.", Access.WRITE_SETTINGS, true),
+    AUTO_BRIGHT("Automatic brightness", "Turns on automatic brightness.", Access.WRITE_SETTINGS, true),
+    ANIMATIONS("Faster animations", "System animations to 50%, only if they are slower.", Access.SECURE, true),
+    BG_SCANS("Background scanning off", "Stops Wi-Fi and Bluetooth scanning while those radios are off. Indoor location can become less accurate.", Access.SECURE, true),
+    RESTRICT("Restrict unused apps", "Limits background activity. Notifications from those apps may arrive later.", Access.SHELL, false);
 
     companion object { val defaults get() = entries.filter { it.default }.map { it.name }.toSet() }
 }
@@ -37,13 +37,13 @@ data class Report(
         .toString()
 
     fun toText(): String = buildString {
-        appendLine("ULTIMATE PHONE CONTROL: rapport ${java.text.DateFormat.getDateTimeInstance().format(java.util.Date(time))}")
+        appendLine("ULTIMATE PHONE CONTROL: report ${java.text.DateFormat.getDateTimeInstance().format(java.util.Date(time))}")
         appendLine("${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}")
         appendLine("Score: $scoreBefore -> $scoreAfter")
-        appendLine("Vrije opslag: ${freeBefore.asBytes()} -> ${freeAfter.asBytes()}")
-        appendLine("\nUitgevoerd en gecontroleerd:")
+        appendLine("Free storage: ${freeBefore.asBytes()} -> ${freeAfter.asBytes()}")
+        appendLine("\nCompleted and verified:")
         actions.forEach { appendLine("- [${it.status}] ${it.label}${if (it.detail.isEmpty()) "" else ": ${it.detail}"}") }
-        appendLine("\nBevindingen:")
+        appendLine("\nFindings:")
         findings.forEach { appendLine("- ${it.title}: ${it.detail}") }
     }
 
@@ -64,7 +64,7 @@ sealed interface OptEvent {
 }
 
 object Optimizer {
-    /** Open formule, alleen op gemeten waarden: 100 min aftrek voor volle opslag, krap RAM, warmte, rommel en ongebruikte apps. */
+    /** Open formula, measured values only: 100 minus deductions for full storage, low RAM, heat, junk and unused apps. */
     fun score(s: Snapshot, junkBytes: Long, unusedApps: Int): Int {
         var v = 100
         v -= when { s.diskUsedPct >= 95 -> 30; s.diskUsedPct >= 90 -> 20; s.diskUsedPct >= 80 -> 10; else -> 0 }
@@ -79,55 +79,55 @@ object Optimizer {
     private fun free() = StatFs(Environment.getDataDirectory().path).availableBytes
 
     fun run(): Flow<OptEvent> = channelFlow {
-        val titles = listOf("Apparaatstatus lezen", "RAM analyseren", "Opslag scannen", "Batterij controleren", "Apps analyseren",
-            "Netwerk controleren", "Systeeminstellingen controleren", "Toegestane optimalisaties uitvoeren", "Resultaat controleren")
+        val titles = listOf("Reading device status", "Analyzing RAM", "Scanning storage", "Checking battery", "Analyzing apps",
+            "Checking network", "Checking system settings", "Running allowed optimizations", "Verifying the result")
         suspend fun step(i: Int) = send(OptEvent.Step(i, titles.size, titles[i]))
         val chosen = Core.prefs.get(Prefs.ACTIONS)
         val findings = mutableListOf<Finding>()
 
         step(0)
         val before = DeviceInfo.snapshot()
-        before.thermal?.takeIf { it >= 2 }?.let { findings += Finding("Toestel is warm", DeviceInfo.thermalLabel(it), "performance", 2) }
+        before.thermal?.takeIf { it >= 2 }?.let { findings += Finding("Device is warm", DeviceInfo.thermalLabel(it), "performance", 2) }
 
         step(1)
-        if (before.lowRam) findings += Finding("Weinig werkgeheugen", "Nog ${before.ramAvail.asBytes()} beschikbaar. Sluit zware apps die je niet gebruikt.", "apps", 2)
+        if (before.lowRam) findings += Finding("Low memory", "${before.ramAvail.asBytes()} available. Close heavy apps you are not using.", "apps", 2)
 
         step(2)
         val cleaner = Cleaner()
         val scan = if (Access.ALL_FILES.granted()) cleaner.scan(Core.prefs.get(Prefs.LARGE_MB)) else null
-        if (scan == null) findings += Finding("Opslag niet gescand", "Geef bestandstoegang om rommel en duplicaten te vinden.", "cleaner", 1)
+        if (scan == null) findings += Finding("Storage not scanned", "Grant file access to find junk and duplicates.", "cleaner", 1)
         else {
-            if (scan.safeItems.isNotEmpty()) findings += Finding("Veilige rommel", "${scan.safeItems.size} items, ${scan.safeBytes.asBytes()}", "cleaner", 1)
-            scan.items[Junk.DUPLICATE]?.let { d -> findings += Finding("Duplicaten", "${d.size} bestanden, ${d.sumOf { it.size }.asBytes()}", "cleaner", 1) }
-            scan.items[Junk.LARGE]?.let { d -> findings += Finding("Grote bestanden", "${d.size} bestanden, ${d.sumOf { it.size }.asBytes()}", "cleaner", 0) }
+            if (scan.safeItems.isNotEmpty()) findings += Finding("Safe junk", "${scan.safeItems.size} items, ${scan.safeBytes.asBytes()}", "cleaner", 1)
+            scan.items[Junk.DUPLICATE]?.let { d -> findings += Finding("Duplicates", "${d.size} files, ${d.sumOf { it.size }.asBytes()}", "cleaner", 1) }
+            scan.items[Junk.LARGE]?.let { d -> findings += Finding("Large files", "${d.size} files, ${d.sumOf { it.size }.asBytes()}", "cleaner", 0) }
         }
-        if (before.diskUsedPct >= 85) findings += Finding("Opslag bijna vol", "${before.diskUsedPct}% gebruikt", "cleaner", 2)
+        if (before.diskUsedPct >= 85) findings += Finding("Storage almost full", "${before.diskUsedPct}% used", "cleaner", 2)
 
         step(3)
         val b = before.battery
-        if (b.tempC >= 40) findings += Finding("Batterij is warm", "${b.tempC} °C. Laat het toestel afkoelen.", "battery", 2)
-        if (b.level <= 20 && !b.charging) findings += Finding("Batterij bijna leeg", "${b.level}%. Een batterijpreset helpt.", "presets", 1)
+        if (b.tempC >= 40) findings += Finding("Battery is warm", "${b.tempC} °C. Let the device cool down.", "battery", 2)
+        if (b.level <= 20 && !b.charging) findings += Finding("Battery almost empty", "${b.level}%. A battery preset helps.", "presets", 1)
 
         step(4)
         val apps = AppsRepo.load()
         val unused = apps.filter { it.unused }
-        if (!Access.USAGE.granted()) findings += Finding("Appgebruik onbekend", "Geef gebruikstoegang om ongebruikte apps te vinden.", "apps", 1)
-        else if (unused.isNotEmpty()) findings += Finding("Ongebruikte apps", "${unused.size} apps, samen ${unused.sumOf { it.totalBytes }.asBytes()}", "apps", 1)
-        apps.count { it.bootStart && !it.system }.takeIf { it > 5 }?.let { findings += Finding("Apps bij opstarten", "$it apps starten mee met Android", "performance", 0) }
+        if (!Access.USAGE.granted()) findings += Finding("App usage unknown", "Grant usage access to find unused apps.", "apps", 1)
+        else if (unused.isNotEmpty()) findings += Finding("Unused apps", "${unused.size} apps, ${unused.sumOf { it.totalBytes }.asBytes()} in total", "apps", 1)
+        apps.count { it.bootStart && !it.system }.takeIf { it > 5 }?.let { findings += Finding("Startup apps", "$it apps start together with Android", "performance", 0) }
 
         step(5)
-        if (!before.online) findings += Finding("Geen werkend internet", before.network, "network", 1)
+        if (!before.online) findings += Finding("No working internet", before.network, "network", 1)
 
         step(6)
         val cr = Core.app.contentResolver
         if (Settings.Global.getInt(cr, Settings.Global.ADB_ENABLED, 0) == 1)
-            findings += Finding("USB-foutopsporing staat aan", "Zet dit uit als je het niet gebruikt.", "settings", 1)
+            findings += Finding("USB debugging is on", "Turn this off if you do not use it.", "settings", 1)
         val patch = Build.VERSION.SECURITY_PATCH
         runCatching { java.time.LocalDate.parse(patch) }.getOrNull()?.let {
-            if (it.isBefore(java.time.LocalDate.now().minusMonths(6))) findings += Finding("Oude beveiligingsupdate", "Laatste patch: $patch", "diagnostics", 1)
+            if (it.isBefore(java.time.LocalDate.now().minusMonths(6))) findings += Finding("Old security update", "Latest patch: $patch", "diagnostics", 1)
         }
         if (!Core.app.packageManager.hasSystemFeature(PackageManager.FEATURE_SECURE_LOCK_SCREEN) && Build.VERSION.SDK_INT >= 29)
-            findings += Finding("Geen veilig vergrendelscherm", "Dit toestel ondersteunt het niet", "diagnostics", 0)
+            findings += Finding("No secure lock screen", "This device does not support it", "diagnostics", 0)
 
         step(7)
         val actions = OneClick.entries.filter { it.name in chosen }.map { perform(it, cleaner, scan) }
@@ -142,32 +142,32 @@ object Optimizer {
     }
 
     private suspend fun perform(a: OneClick, cleaner: Cleaner, scan: ScanResult?): Outcome {
-        if (a.access != null && !a.access.granted()) return Outcome(a.title, Status.NEEDS_ACCESS, "Vereist: ${a.access.title}", a.access)
-        suspend fun knob(k: Knob, v: Int) = PresetEngine.applyOne(k, v, "1-klik").copy(label = a.title)
+        if (a.access != null && !a.access.granted()) return Outcome(a.title, Status.NEEDS_ACCESS, "Requires: ${a.access.title}", a.access)
+        suspend fun knob(k: Knob, v: Int) = PresetEngine.applyOne(k, v, "1-click").copy(label = a.title)
         return runCatching {
             when (a) {
                 OneClick.OWN_CACHE -> {
                     val dir = Core.app.cacheDir
                     val size = dir.walkBottomUp().filter { it.isFile }.sumOf { it.length() }
-                    if (size == 0L) Outcome(a.title, Status.ALREADY, "Cache was al leeg")
+                    if (size == 0L) Outcome(a.title, Status.ALREADY, "Cache was already empty")
                     else {
                         dir.listFiles()?.forEach { it.deleteRecursively() }
-                        Outcome(a.title, Status.DONE, "${size.asBytes()} vrijgemaakt")
+                        Outcome(a.title, Status.DONE, "${size.asBytes()} freed")
                     }
                 }
                 OneClick.CLEAN_JUNK -> {
                     val items = scan?.safeItems.orEmpty()
-                    if (items.isEmpty()) Outcome(a.title, Status.ALREADY, "Geen rommel gevonden")
+                    if (items.isEmpty()) Outcome(a.title, Status.ALREADY, "No junk found")
                     else cleaner.delete(items).let {
                         Outcome(a.title, if (it.deleted > 0) Status.DONE else Status.FAILED,
-                            "${it.deleted} items, ${it.bytes.asBytes()}" + if (it.failed.isEmpty()) "" else "; ${it.failed.size} overgeslagen")
+                            "${it.deleted} items, ${it.bytes.asBytes()}" + if (it.failed.isEmpty()) "" else "; ${it.failed.size} skipped")
                     }
                 }
                 OneClick.TRIM_CACHES -> trimCaches()
-                OneClick.TIMEOUT -> if ((SystemControl.read(Knob.TIMEOUT) ?: 0) <= 60) Outcome(a.title, Status.ALREADY, "Al 1 minuut of korter")
+                OneClick.TIMEOUT -> if ((SystemControl.read(Knob.TIMEOUT) ?: 0) <= 60) Outcome(a.title, Status.ALREADY, "Already 1 minute or less")
                     else knob(Knob.TIMEOUT, 60)
                 OneClick.AUTO_BRIGHT -> knob(Knob.AUTO_BRIGHTNESS, 1)
-                OneClick.ANIMATIONS -> if ((SystemControl.read(Knob.ANIMATION) ?: 100) <= 50) Outcome(a.title, Status.ALREADY, "Al 50% of sneller")
+                OneClick.ANIMATIONS -> if ((SystemControl.read(Knob.ANIMATION) ?: 100) <= 50) Outcome(a.title, Status.ALREADY, "Already 50% or faster")
                     else knob(Knob.ANIMATION, 50)
                 OneClick.BG_SCANS -> {
                     val w = knob(Knob.WIFI_SCAN, 0)
@@ -176,16 +176,16 @@ object Optimizer {
                 }
                 OneClick.RESTRICT -> knob(Knob.RESTRICT_UNUSED, 1)
             }
-        }.getOrElse { Outcome(a.title, Status.FAILED, it.message ?: "Onbekende fout") }
+        }.getOrElse { Outcome(a.title, Status.FAILED, it.message ?: "Unknown error") }
     }
 
     suspend fun trimCaches(): Outcome {
         val title = OneClick.TRIM_CACHES.title
-        if (!Shell.ready) return Outcome(title, Status.NEEDS_ACCESS, "Vereist: ${Access.SHELL.title}", Access.SHELL)
+        if (!Shell.ready) return Outcome(title, Status.NEEDS_ACCESS, "Requires: ${Access.SHELL.title}", Access.SHELL)
         val f0 = free()
         val r = Shell.exec("pm", "trim-caches", "999999999999")
         val gained = free() - f0
-        return if (r.ok) Outcome(title, Status.DONE, if (gained > 0) "${gained.asBytes()} vrijgemaakt" else "Geen meetbare winst")
+        return if (r.ok) Outcome(title, Status.DONE, if (gained > 0) "${gained.asBytes()} freed" else "No measurable gain")
             else Outcome(title, Status.FAILED, r.out.take(150))
     }
 }

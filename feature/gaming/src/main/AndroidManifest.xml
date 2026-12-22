@@ -5,7 +5,7 @@
     <application>
         <service android:name=".GameService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Toont tijdens een game een door de gebruiker gestarte overlay met fps, temperatuur en batterij" />
+                android:value="Shows a user-started overlay during a game with fps, temperature and battery" />
         </service>
     </application>
 </manifest>

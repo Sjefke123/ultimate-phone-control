@@ -36,7 +36,7 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 enum class Backdrop(val title: String) {
-    AMOLED("AMOLED Black"), GALAXY("Dark Galaxy"), WAVES("Neon Waves"), CYBER("Cyberpunk"), AURORA("Aurora"), MINIMAL("Minimal Black"), CUSTOM("Eigen afbeelding")
+    AMOLED("AMOLED Black"), GALAXY("Dark Galaxy"), WAVES("Neon Waves"), CYBER("Cyberpunk"), AURORA("Aurora"), MINIMAL("Minimal Black"), CUSTOM("Custom image")
 }
 
 private class Dot(val x: Float, val y: Float, val r: Float, val speed: Float, val phase: Float, val tint: Int)
@@ -54,7 +54,7 @@ fun AnimatedBackdrop(kind: Backdrop, motion: Boolean, wallpaper: String, modifie
     val accent = LocalAccent.current
     val t = remember { mutableFloatStateOf(12f) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    // Circa 30 beelden per seconde is genoeg voor trage beweging; stopt zodra de app niet zichtbaar is.
+    // About 30 frames per second is enough for slow motion; stops once the app is not visible.
     if (motion && kind != Backdrop.MINIMAL && kind != Backdrop.CUSTOM) LaunchedEffect(kind) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { while (true) { delay(33); t.floatValue += 0.033f } }
     }
