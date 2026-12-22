@@ -1,0 +1,9 @@
+.gradle/
+build/
+.kotlin/
+local.properties
+.idea/
+*.iml
+# Ondertekening: nooit committen
+*.jks
+keystore.properties

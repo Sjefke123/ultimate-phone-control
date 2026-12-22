@@ -1,0 +1,5 @@
+<paths>
+    <external-path name="opslag" path="." />
+    <external-files-path name="app" path="." />
+    <cache-path name="gedeeld" path="shared/" />
+</paths>

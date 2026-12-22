@@ -1,0 +1,176 @@
+package com.ultimate.phonecontrol
+
+import android.app.Application
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import android.os.PowerManager
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.CleaningServices
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.SportsEsports
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.ultimate.phonecontrol.apps.AppDetailScreen
+import com.ultimate.phonecontrol.apps.AppsScreen
+import com.ultimate.phonecontrol.automation.AutomationScreen
+import com.ultimate.phonecontrol.backup.BackupScreen
+import com.ultimate.phonecontrol.battery.BatteryScreen
+import com.ultimate.phonecontrol.cleaner.CleanerScreen
+import com.ultimate.phonecontrol.core.Automation
+import com.ultimate.phonecontrol.core.Core
+import com.ultimate.phonecontrol.core.Prefs
+import com.ultimate.phonecontrol.core.PresetGroup
+import com.ultimate.phonecontrol.dashboard.HomeScreen
+import com.ultimate.phonecontrol.dashboard.MoreScreen
+import com.ultimate.phonecontrol.design.*
+import com.ultimate.phonecontrol.diagnostics.*
+import com.ultimate.phonecontrol.gaming.GamingScreen
+import com.ultimate.phonecontrol.gaming.LatencyScreen
+import com.ultimate.phonecontrol.optimizer.OptimizeHero
+import com.ultimate.phonecontrol.optimizer.ReportsScreen
+import com.ultimate.phonecontrol.optimizer.ResultScreen
+import com.ultimate.phonecontrol.performance.*
+import com.ultimate.phonecontrol.settings.SettingsScreen
+import com.ultimate.phonecontrol.themes.ThemesScreen
+import com.ultimate.phonecontrol.tools.*
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+
+class App : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        // Het Shizuku-hulpproces laadt deze klasse ook; daar hoeft niets te starten.
+        val crash = getSharedPreferences("crash", Context.MODE_PRIVATE)
+        val old = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { t, e ->
+            crash.edit().putInt("n", crash.getInt("n", 0) + 1).commit()
+            old?.uncaughtException(t, e)
+        }
+        Core.init(this)
+        Core.scope.launch { Automation.schedule(this@App); StatusWidget.refresh(this@App) }
+    }
+}
+
+class MainActivity : ComponentActivity() {
+    private val route = MutableStateFlow<String?>(null)
+
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+        enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
+        if (b == null) route.value = intent.getStringExtra("route")
+        val crash = getSharedPreferences("crash", MODE_PRIVATE)
+        // Na twee crashes op rij start de app zonder animaties en eigen achtergrond.
+        val safe = crash.getInt("n", 0) >= 2
+        setContent {
+            LaunchedEffect(Unit) { delay(8000); crash.edit().putInt("n", 0).apply() }
+            val bg by Core.prefs.flow(Prefs.BACKGROUND).collectAsStateWithLifecycle("AMOLED")
+            val accent by Core.prefs.flow(Prefs.ACCENT).collectAsStateWithLifecycle("EMERALD")
+            val motion by Core.prefs.flow(Prefs.MOTION).collectAsStateWithLifecycle(true)
+            val wall by Core.prefs.flow(Prefs.WALLPAPER).collectAsStateWithLifecycle("")
+            val go by route.collectAsStateWithLifecycle()
+            val saver = remember(rememberResumeTick()) { getSystemService(PowerManager::class.java).isPowerSaveMode }
+            UpcTheme(Accent.entries.find { it.name == accent } ?: Accent.EMERALD) {
+                Box(Modifier.fillMaxSize()) {
+                    AnimatedBackdrop(if (safe) Backdrop.MINIMAL else Backdrop.entries.find { it.name == bg } ?: Backdrop.AMOLED, motion && !saver && !safe, wall)
+                    Root(go) { route.value = null }
+                }
+            }
+        }
+    }
+
+    override fun onNewIntent(i: Intent) { super.onNewIntent(i); route.value = i.getStringExtra("route") }
+}
+
+private val tabs = listOf(Triple("home", "Home", Icons.Rounded.Home), Triple("cleaner", "Cleaner", Icons.Rounded.CleaningServices), Triple("apps", "Apps", Icons.Rounded.Apps),
+    Triple("gaming", "Gaming", Icons.Rounded.SportsEsports), Triple("more", "Alles", Icons.Rounded.GridView))
+private val routes = tabs.map { it.first }.toSet() + setOf("result", "reports", "presets", "performance", "redmagic", "benchmark", "latency", "battery", "settings", "automation", "history", "advanced",
+    "permissions", "backup", "themes", "diagnostics", "hardware", "privacy", "network", "files", "screenshots", "clipboard", "qr", "quick")
+
+@Composable
+private fun Root(go: String?, consumed: () -> Unit) {
+    val nav = rememberNavController()
+    val entry by nav.currentBackStackEntryAsState()
+    val here = entry?.destination?.route
+    fun open(r: String) {
+        if (tabs.any { it.first == r }) nav.navigate(r) { popUpTo(nav.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true }
+        else nav.navigate(r) { launchSingleTop = true }
+    }
+    // Andere apps kunnen deze activiteit openen: alleen bekende schermen toestaan.
+    LaunchedEffect(go) { if (go != null) { if (go in routes) open(go); consumed() } }
+    CompositionLocalProvider(LocalNav provides { open(it) }, LocalBack provides { nav.popBackStack() }) {
+        Scaffold(containerColor = Color.Transparent, contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0), bottomBar = {
+            NavigationBar(containerColor = Color(0xF2050807)) {
+                tabs.forEach { (r, t, i) ->
+                    val on = here == r || (r == "more" && tabs.none { it.first == here } && here != null)
+                    NavigationBarItem(on, { open(r) }, { Icon(i, null) }, label = { Text(t, maxLines = 1) }, colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = LocalAccent.current.main, selectedTextColor = LocalAccent.current.main, indicatorColor = LocalAccent.current.main.copy(alpha = .14f), unselectedIconColor = Neon.dim, unselectedTextColor = Neon.dim))
+                }
+            }
+        }) { p ->
+            NavHost(nav, "home", Modifier.padding(p), enterTransition = { fadeIn() + slideInVertically { it / 24 } }, exitTransition = { fadeOut() }) {
+                composable("home") { HomeScreen { OptimizeHero() } }
+                composable("cleaner") { CleanerScreen() }
+                composable("apps") { AppsScreen() }
+                composable("app/{pkg}") { AppDetailScreen(it.arguments?.getString("pkg").orEmpty()) }
+                composable("gaming") { GamingScreen() }
+                composable("more") { MoreScreen() }
+                composable("result") { ResultScreen() }
+                composable("reports") { ReportsScreen() }
+                composable("presets") { PresetsScreen() }
+                composable("presets/{g}") { e -> PresetsScreen(PresetGroup.entries.find { it.name == e.arguments?.getString("g") }) }
+                composable("performance") { PerformanceScreen() }
+                composable("redmagic") { RedMagicScreen() }
+                composable("benchmark") { BenchmarkScreen() }
+                composable("latency") { LatencyScreen() }
+                composable("battery") { BatteryScreen() }
+                composable("settings") { SettingsScreen() }
+                composable("automation") { AutomationScreen() }
+                composable("history") { HistoryScreen() }
+                composable("advanced") { AdvancedScreen() }
+                composable("permissions") { PermissionsScreen() }
+                composable("backup") { BackupScreen() }
+                composable("themes") { ThemesScreen() }
+                composable("diagnostics") { DiagnosticsScreen() }
+                composable("hardware") { HardwareScreen() }
+                composable("privacy") { PrivacyScreen() }
+                composable("network") { NetworkScreen() }
+                composable("files") { FilesScreen() }
+                composable("screenshots") { ScreenshotsScreen() }
+                composable("clipboard") { ClipboardScreen() }
+                composable("qr") { QrScreen() }
+                composable("quick") { QuickScreen() }
+            }
+        }
+    }
+}

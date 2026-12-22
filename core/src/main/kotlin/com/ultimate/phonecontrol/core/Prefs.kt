@@ -1,0 +1,45 @@
+package com.ultimate.phonecontrol.core
+
+import android.content.Context
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+
+private val Context.store by preferencesDataStore("settings")
+
+class Pref<T>(val key: Preferences.Key<T>, val default: T, val exported: Boolean = true)
+
+class Prefs(private val c: Context) {
+    fun <T> flow(p: Pref<T>): Flow<T> = c.store.data.map { it[p.key] ?: p.default }
+    suspend fun <T> get(p: Pref<T>): T = flow(p).first()
+    suspend fun <T> set(p: Pref<T>, v: T) { c.store.edit { it[p.key] = v } }
+    suspend fun reset() { c.store.edit { it.clear() } }
+
+    companion object {
+        val BACKGROUND = Pref(stringPreferencesKey("background"), "AMOLED")
+        val ACCENT = Pref(stringPreferencesKey("accent"), "EMERALD")
+        val MOTION = Pref(booleanPreferencesKey("motion"), true)
+        val WALLPAPER = Pref(stringPreferencesKey("wallpaper"), "", exported = false)
+        val UNUSED_DAYS = Pref(intPreferencesKey("unused_days"), 30)
+        val LARGE_MB = Pref(intPreferencesKey("large_mb"), 100)
+        val CONSENT = Pref(booleanPreferencesKey("one_click_consent"), false, exported = false)
+        val ACTIONS = Pref(stringSetPreferencesKey("one_click_actions"), OneClick.defaults)
+        val LOW_REMINDER = Pref(intPreferencesKey("charge_limit"), 80)
+
+        // Interne toestand: hoort niet in een export.
+        val USE_ROOT = Pref(booleanPreferencesKey("use_root"), false, exported = false)
+        val BASELINE = Pref(stringPreferencesKey("baseline"), "{}", exported = false)
+        val ACTIVE_PRESET = Pref(stringPreferencesKey("active_preset"), "", exported = false)
+        val RESTRICTED = Pref(stringSetPreferencesKey("restricted_apps"), emptySet(), exported = false)
+        val RULE_STATE = Pref(stringPreferencesKey("rule_state"), "{}", exported = false)
+
+        val exportable: List<Pref<*>> = listOf(BACKGROUND, ACCENT, MOTION, UNUSED_DAYS, LARGE_MB, ACTIONS, LOW_REMINDER)
+    }
+}
