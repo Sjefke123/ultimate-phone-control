@@ -110,7 +110,7 @@ fun CleanerScreen() {
                     Spacer(Modifier.height(10.dp))
                     StackedBar(r.byType.values.mapIndexed { i, v -> v.toFloat() / total to cs[i % cs.size] })
                     Spacer(Modifier.height(8.dp))
-                    r.byType.entries.forEachIndexed { i, (k, v) -> Legend(k, v, cs[i % cs.size]) }
+                    r.byType.entries.forEachIndexed { i, (k, v) -> Legend(k.title, v, cs[i % cs.size]) }
                     if (r.denied > 0) Body("${r.denied} folders were not readable.")
                 }
             }

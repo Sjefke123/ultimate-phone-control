@@ -80,4 +80,4 @@ fun rememberPresetApply(onDone: () -> Unit = {}): (Preset) -> Unit {
     return { ask = it }
 }
 
-private const val RESTORED = "Restored"
+private val RESTORED get() = "Restored"

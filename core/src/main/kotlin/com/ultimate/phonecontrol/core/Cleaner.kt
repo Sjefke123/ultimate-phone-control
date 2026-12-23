@@ -12,6 +12,8 @@ import java.io.File
 import java.nio.file.Files
 import java.security.MessageDigest
 
+enum class FileKind(val title: String) { IMAGES("Images"), VIDEO("Video"), AUDIO("Audio"), DOCUMENTS("Documents"), APK("APK files"), ARCHIVES("Archives"), OTHER("Other") }
+
 /** safe = may be preselected. Personal files never are. */
 enum class Junk(val title: String, val hint: String, val safe: Boolean) {
     TEMP("Temporary files", "Aborted downloads and .tmp files older than 7 days", true),
@@ -25,7 +27,7 @@ enum class Junk(val title: String, val hint: String, val safe: Boolean) {
 }
 
 data class JunkItem(val file: File, val size: Long, val modified: Long, val dir: Boolean = false, val note: String = "")
-data class ScanResult(val items: Map<Junk, List<JunkItem>>, val byType: Map<String, Long>, val files: Int, val denied: Int) {
+data class ScanResult(val items: Map<Junk, List<JunkItem>>, val byType: Map<FileKind, Long>, val files: Int, val denied: Int) {
     val safeItems get() = items.filterKeys { it.safe }.values.flatten().distinctBy { it.file }
     val safeBytes get() = safeItems.sumOf { it.size }
 }
@@ -56,7 +58,7 @@ class Cleaner(private val root: File = Environment.getExternalStorageDirectory()
 
     suspend fun scan(largeMb: Int, onProgress: (Int) -> Unit = {}): ScanResult = withContext(Dispatchers.IO) {
         val found = Junk.entries.associateWith { mutableListOf<JunkItem>() }
-        val types = linkedMapOf<String, Long>()
+        val types = linkedMapOf<FileKind, Long>()
         val bySize = HashMap<Long, MutableList<JunkItem>>()
         var count = 0
         var denied = 0
@@ -82,8 +84,8 @@ class Cleaner(private val root: File = Environment.getExternalStorageDirectory()
                 val ext = f.extension.lowercase()
                 val item = JunkItem(f, f.length(), f.lastModified())
                 val type = when (ext) {
-                    in image -> "Images"; in video -> "Video"; in audio -> "Audio"; in docs -> "Documents"
-                    "apk", "xapk", "apks", "apkm" -> "APK"; "zip", "rar", "7z", "gz", "tar" -> "Archives"; else -> "Other"
+                    in image -> FileKind.IMAGES; in video -> FileKind.VIDEO; in audio -> FileKind.AUDIO; in docs -> FileKind.DOCUMENTS
+                    "apk", "xapk", "apks", "apkm" -> FileKind.APK; "zip", "rar", "7z", "gz", "tar" -> FileKind.ARCHIVES; else -> FileKind.OTHER
                 }
                 types.merge(type, item.size, Long::plus)
                 val age = now - item.modified
@@ -91,11 +93,11 @@ class Cleaner(private val root: File = Environment.getExternalStorageDirectory()
                     f.name == ".nomedia" -> continue
                     inCache -> { found[Junk.CACHE]!! += item; continue }
                     ext in tempExt && age > 7 * day -> { found[Junk.TEMP]!! += item; continue }
-                    type == "APK" -> found[Junk.APK]!! += item
+                    type == FileKind.APK -> found[Junk.APK]!! += item
                 }
                 if (item.size > largeMb * 1024L * 1024) found[Junk.LARGE]!! += item
                 if (age > 90 * day && f.path.startsWith(File(root, "Download").path + "/")) found[Junk.OLD_DOWNLOAD]!! += item
-                if (age > 365 * day && type in setOf("Images", "Video", "Audio")) found[Junk.OLD_MEDIA]!! += item
+                if (age > 365 * day && type in setOf(FileKind.IMAGES, FileKind.VIDEO, FileKind.AUDIO)) found[Junk.OLD_MEDIA]!! += item
                 if (item.size >= 64 * 1024) bySize.getOrPut(item.size) { mutableListOf() } += item
             }
             return empty
