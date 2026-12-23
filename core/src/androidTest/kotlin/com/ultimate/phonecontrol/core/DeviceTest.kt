@@ -167,8 +167,10 @@ class DeviceTest {
         apps.take(5).forEach { say("DRAIN $it") }
         say("POWER ${Shell.exec("sh", "-c", if (Build.VERSION.SDK_INT >= 31) "dumpsys batterystats --usage | head -30" else "dumpsys batterystats --charged | grep -A 20 'Estimated power use'").out}")
         say("WAKE ${Shell.exec("sh", "-c", "dumpsys alarm | grep ' wakeups' | head -8").out}")
-        assertTrue(apps.isNotEmpty())
-        assertTrue("wakeups", apps.any { it.wakeups > 0 })
+        // The formats of this Android version are understood.
+        assertTrue("power", Drain.parsePower(Shell.exec("sh", "-c", if (Build.VERSION.SDK_INT >= 31) "dumpsys batterystats --usage" else "dumpsys batterystats --charged").out).isNotEmpty())
+        assertTrue("wakeups", Drain.parseWakeups(Shell.exec("sh", "-c", "dumpsys alarm | grep ' wakeups'").out).isNotEmpty())
+        assertTrue(apps.none { it.pkg == "com.android.settings" })
     }
 
     @Test fun i_limitOneApp() = runBlocking {

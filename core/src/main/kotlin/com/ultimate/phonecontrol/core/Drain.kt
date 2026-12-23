@@ -92,8 +92,9 @@ object Drain {
         val limited = Core.prefs.get(Prefs.LIMITED).map { it.substringBefore(':') }.toSet()
         AppsRepo.load().filter { !it.system || it.launchable }.mapNotNull { a ->
             val uid = runCatching { pm.getPackageUid(a.pkg, 0) }.getOrNull() ?: return@mapNotNull null
-            AppDrain(a.pkg, a.label, use[uid] ?: 0f, wake[a.pkg] ?: 0, a.pkg in limited, a.protectedApp)
-        }.filter { it.mAh >= .1f || it.wakeups > 0 || it.limited }.sortedWith(compareByDescending<AppDrain> { it.mAh }.thenByDescending { it.wakeups })
+            // Below 10000 an id belongs to Android itself, also if apps such as Settings share it.
+            if (uid % 100_000 < 10_000) null else AppDrain(a.pkg, a.label, use[uid] ?: 0f, wake[a.pkg] ?: 0, a.pkg in limited, a.protectedApp)
+        }.plus(AppDrain("android", tr(S.android_system), use.filterKeys { it < 10_000 }.values.sum(), wake["android"] ?: 0, limited = false, locked = true)).filter { it.mAh >= .1f || it.wakeups > 0 || it.limited }.sortedWith(compareByDescending<AppDrain> { it.mAh }.thenByDescending { it.wakeups })
     }
 
     /** The same restriction as "Restricted" under App info > Battery. The old standby bucket is kept, so this can be undone. */

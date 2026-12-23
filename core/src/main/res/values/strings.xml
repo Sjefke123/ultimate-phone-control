@@ -1326,4 +1326,5 @@
     <string name="android_no_longer_asks">Android no longer asks. Turn on %1$s here under Permissions.</string>
     <string name="choose_precise">%1$s needs the precise option to work here.</string>
     <string name="runs_system_command">Runs one system command through Shizuku or root. Your files and app data stay as they are.</string>
+    <string name="android_system">Android system</string>
 </resources>
