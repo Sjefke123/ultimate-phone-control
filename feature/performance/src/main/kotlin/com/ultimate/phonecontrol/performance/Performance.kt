@@ -31,6 +31,10 @@ fun PerformanceScreen() {
     LaunchedEffect(snap) { snap?.let { ram += it.ramUsedPct.toFloat(); if (ram.size > 60) ram.removeAt(0) } }
     val gpu by produceState<DeviceInfo.Gpu?>(null) { value = withContext(Dispatchers.IO) { DeviceInfo.gpu() } }
     val apps by produceState<List<AppRow>?>(null, tick) { value = AppsRepo.load() }
+    var memTick by remember { mutableIntStateOf(0) }
+    val mem by produceState<List<MemApp>?>(null, tick, memTick) { value = Memory.apps() }
+    var closed by remember { mutableStateOf<Outcome?>(null) }
+    var closing by remember { mutableStateOf(false) }
     Page(tr(S.performance)) {
         item { NeonCard(onClick = { nav("presets") }) { RowItem(tr(S.performance_presets), tr(S.ultimate_gaming_esports_and_more), Icons.Rounded.Bolt) } }
         val s = snap
@@ -42,6 +46,18 @@ fun PerformanceScreen() {
                 LineChart(ram.toList(), min = 0f, max = 100f, color = a.second, desc = tr(S.ram_usage_over_the_last_minute))
                 KeyValue(tr(S.available), tr(S.of, s.ramAvail.asBytes(), s.ramTotal.asBytes()))
                 Body(tr(S.android_deliberately_fills_ram_with_apps))
+            }
+        }
+        item {
+            NeonCard {
+                Title(tr(S.memory_per_app))
+                Body(if (mem == null) tr(S.requires_shizuku_or_root) else tr(S.memory_per_app_note))
+                mem?.take(8)?.forEach { m -> RowItem(m.label, m.bytes.asBytes(), if (m.locked) Icons.Rounded.Shield else Icons.Rounded.Memory) { nav("app/${m.pkg}") } }
+                closed?.let { OutcomeRow(it) }
+                GhostButton(tr(if (closing) S.measuring else S.close_background_apps), Modifier.fillMaxWidth(), enabled = !closing) {
+                    closing = true
+                    Core.actions.launch { try { closed = Memory.closeBackground() } finally { closing = false; memTick++ } }
+                }
             }
         }
         item {

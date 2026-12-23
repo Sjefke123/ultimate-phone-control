@@ -183,6 +183,39 @@ class DeviceTest {
         assertTrue(after, "ignore" !in after)
     }
 
+    @Test fun l_memoryAndSuggestions() = runBlocking {
+        val m = Memory.apps()!!
+        say("MEMORY " + m.take(8).joinToString { "${it.label} ${it.bytes.asBytes()}" })
+        assertTrue(m.size > 3 && m.all { it.bytes > 0 })
+        val o = Memory.closeBackground()
+        say("CLOSE $o"); assertEquals(Status.DONE, o.status)
+        val s = Debloat.suggestions()
+        say("SUGGEST " + s.joinToString { "${it.app.pkg}=${it.known.level}" })
+        assertTrue(s.none { it.known.level < 9 && (it.app.protectedApp || !it.app.removable) })
+        DebloatProfile.entries.forEach { p -> val x = s.filter { p.takes(it.known) }; say("PROFILE ${p.name} ${x.size}: ${x.joinToString { it.app.label }} | ${Debloat.check(x.map { it.app.pkg }.toSet(), s.map { it.app })}") }
+        say("ALARM CHECK ${Debloat.check(setOf("com.android.deskclock"), s.map { it.app })}")
+    }
+
+    @Test fun k_removeAndReinstallSystemApp() = runBlocking {
+        val all = AppsRepo.load()
+        say("REMOVABLE " + all.filter { it.removable }.joinToString { it.pkg })
+        say("KEPT " + all.filter { it.system && !it.removable }.joinToString { it.pkg })
+        assertTrue(all.none { it.removable && (it.protectedApp || it.pkg == "com.android.systemui" || it.pkg == "com.android.settings" || it.pkg == "com.android.phone") })
+        assertTrue(all.none { it.removable && !it.launchable && it.pkg !in Debloat.known })
+        val blocked = AppsRepo.removeSystem(all.first { it.pkg == "com.android.settings" })
+        assertEquals(Status.UNSUPPORTED, blocked.status)
+        val app = all.first { it.pkg == "com.android.deskclock" || it.pkg == "com.android.calendar" }
+        assertEquals(Status.DONE, AppsRepo.removeSystem(app).status)
+        assertTrue(AppsRepo.load().none { it.pkg == app.pkg })
+        val gone = AppsRepo.removed().first { it.pkg == app.pkg }
+        // Also found without our own list.
+        Core.prefs.set(Prefs.REMOVED, emptySet())
+        say("FOUND WITHOUT LIST ${AppsRepo.removed().any { it.pkg == app.pkg }}")
+        assertEquals(Status.DONE, AppsRepo.reinstall(gone).status)
+        assertTrue(AppsRepo.load().any { it.pkg == app.pkg && it.enabled })
+        assertTrue(AppsRepo.removed().none { it.pkg == app.pkg })
+    }
+
     @Test fun j_everyChangeIsLogged() = runBlocking {
         PresetEngine.applyOne(Knob.TIMEOUT, 60)
         assertNotNull(Core.db.dao().transactions().first().firstOrNull { it.knob == Knob.TIMEOUT.name })

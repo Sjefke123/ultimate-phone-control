@@ -75,6 +75,7 @@ fun MoreScreen() {
                 Link("performance", tr(S.performance), tr(S.ram_cpu_gpu_and_startup_apps), Icons.Rounded.Speed),
                 Link("battery", tr(S.battery_lab), tr(S.drain_charging_and_temperature), Icons.Rounded.BatteryChargingFull),
                 Link("savings", tr(S.savings_test), tr(S.measure_what_a_profile_really_saves), Icons.Rounded.Science),
+                Link("debloat", tr(S.unneeded_apps), tr(S.unneeded_apps_sub), Icons.Rounded.AutoDelete),
                 Link("drain", tr(S.battery_use_per_app), tr(S.find_and_restrict_the_biggest_users), Icons.Rounded.BarChart),
                 Link("benchmark", tr(S.benchmark), tr(S.measure_cpu_memory_and_storage), Icons.Rounded.Timer),
             ),

@@ -11,7 +11,7 @@ Android app (8.0 and newer) for optimizing, cleaning, gaming and system control.
 
 Is an access switch greyed out? Open App info, tap the three dots and choose **Allow restricted settings**.
 
-From a computer: `adb install -r UltimatePhoneControl-1.1.0.apk`
+From a computer: `adb install -r UltimatePhoneControl-1.2.0.apk`
 
 ### What each kind of access unlocks
 
@@ -20,7 +20,7 @@ From a computer: `adb install -r UltimatePhoneControl-1.1.0.apk`
 | None | Dashboard, benchmark, network test, sync |
 | Modify system settings | Brightness, timeout, vibration, text size |
 | One-time ADB command (see Advanced) | Also animations, battery saver, background scanning, always-on display |
-| Shizuku or root | Also 144 Hz, deep sleep sooner, 5G off, data saver, battery use per app, app caches, game fps, disabling apps, CPU load |
+| Shizuku or root | Also 144 Hz, deep sleep sooner, 5G off, data saver, battery use per app, app caches, game fps, disabling apps, removing and reinstalling system apps, CPU load |
 
 Controlling the fan directly probably needs root on REDMAGIC OS. Without root, use Game Space.
 
@@ -60,3 +60,7 @@ The old values are saved before the first change, so a crash or restart halfway 
 ## What Android does not allow
 
 The app does not claim freed RAM, higher clock speeds or a battery health percentage. Regular apps cannot deliver those.
+
+## System app list
+
+`core/src/main/res/raw/system_apps.txt` says what known system apps do, what is lost and how risky removal is. Texts are our own; the purpose and risk are based on research by the [Universal Android Debloater Next Generation](https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation) community. Where that research was unsure, the level here is stricter. Not verified on a RedMagic 11 Air.

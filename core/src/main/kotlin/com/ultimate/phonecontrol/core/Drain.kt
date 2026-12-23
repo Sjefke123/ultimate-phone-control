@@ -101,7 +101,7 @@ object Drain {
     suspend fun limit(pkg: String, label: String, on: Boolean): Outcome {
         val title = if (on) tr(S.restrict_in_the_background, label) else tr(S.allow_in_the_background, label)
         if (!Shell.ready) return Outcome(title, Status.NEEDS_ACCESS, tr(S.requires, Access.SHELL.title), Access.SHELL)
-        val app = AppsRepo.load().find { it.pkg == pkg } ?: return Outcome(title, Status.FAILED, tr(S.app_not_found))
+        val app = AppsRepo.load(setOf(pkg)).firstOrNull() ?: return Outcome(title, Status.FAILED, tr(S.app_not_found))
         if (on && app.protectedApp) return Outcome(title, Status.UNSUPPORTED, tr(S.essential_system_app_protected))
         val list = Core.prefs.get(Prefs.LIMITED)
         val was = list.find { it.substringBefore(':') == pkg }

@@ -111,6 +111,7 @@ object DeviceInfo {
         return if (dt <= 0) null else (100 - (idle1 - idle0) * 100 / dt).toInt().coerceIn(0, 100)
     }
 
+    fun ramFree(): Long = ActivityManager.MemoryInfo().also { c.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }.availMem
     fun ramUsedPct(): Int = ActivityManager.MemoryInfo().also { c.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }
         .let { if (it.totalMem == 0L) 0 else ((it.totalMem - it.availMem) * 100 / it.totalMem).toInt() }
 
@@ -153,7 +154,8 @@ object DeviceInfo {
         awaitClose { dm.unregisterDisplayListener(l) }
     }
 
-    fun live(everyMs: Long = 2000): Flow<Snapshot> = flow { while (true) { emit(snapshot()); delay(everyMs) } }.flowOn(Dispatchers.IO)
+    /** Live for the first minute; a screen that is just left open is refreshed every 6 seconds. */
+    fun live(everyMs: Long = 2000): Flow<Snapshot> = flow { var n = 0; while (true) { emit(snapshot()); delay(if (n++ * everyMs < 60_000) everyMs else maxOf(everyMs, 6000)) } }.flowOn(Dispatchers.IO)
 
     fun thermalLabel(s: Int?) = when (s) {
         null -> tr(S.not_available)

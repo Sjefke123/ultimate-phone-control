@@ -47,6 +47,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.ultimate.phonecontrol.apps.DebloatScreen
 import com.ultimate.phonecontrol.apps.AppDetailScreen
 import com.ultimate.phonecontrol.apps.AppsScreen
 import com.ultimate.phonecontrol.automation.AutomationScreen
@@ -78,6 +79,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
 class App : Application() {
+    /** The user left the app: hand memory back, so game detection stays small in the background. */
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= TRIM_MEMORY_UI_HIDDEN) { android.database.sqlite.SQLiteDatabase.releaseMemory(); Runtime.getRuntime().gc() }
+    }
+
     override fun onCreate() {
         super.onCreate()
         // The Shizuku helper process loads this class too; nothing needs to start there.
@@ -133,7 +140,7 @@ class MainActivity : ComponentActivity() {
 
 private val tabs = listOf(Triple("home", tr(S.home), Icons.Rounded.Home), Triple("cleaner", tr(S.cleaner), Icons.Rounded.CleaningServices), Triple("apps", tr(S.apps), Icons.Rounded.Apps),
     Triple("gaming", tr(S.gaming), Icons.Rounded.SportsEsports), Triple("more", tr(S.all), Icons.Rounded.GridView))
-private val routes = tabs.map { it.first }.toSet() + setOf("result", "reports", "presets", "performance", "redmagic", "benchmark", "latency", "battery", "savings", "drain", "cleanups", "settings", "automation", "history", "advanced",
+private val routes = tabs.map { it.first }.toSet() + setOf("result", "reports", "presets", "performance", "redmagic", "benchmark", "latency", "battery", "savings", "drain", "debloat", "cleanups", "settings", "automation", "history", "advanced",
     "permissions", "backup", "themes", "diagnostics", "hardware", "privacy", "network", "files", "screenshots", "clipboard", "qr", "quick")
 
 @Composable
@@ -175,6 +182,7 @@ private fun Root(go: String?, consumed: () -> Unit) {
                 composable("latency") { LatencyScreen() }
                 composable("battery") { BatteryScreen() }
                 composable("savings") { SavingsScreen() }
+                composable("debloat") { DebloatScreen() }
                 composable("drain") { DrainScreen() }
                 composable("settings") { SettingsScreen() }
                 composable("automation") { AutomationScreen() }

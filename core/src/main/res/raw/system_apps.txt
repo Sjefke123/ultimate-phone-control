@@ -1,0 +1,198 @@
+# package|level|flags|what it does|what you lose
+# level: 1 light, 2 strong, 3 extra hard, 0 only by hand, 8 better not, 9 never. flags: b runs in the background, g gaming, o Google.
+# --- REDMAGIC / nubia / ZTE ---
+androidzte|9||Core of the REDMAGIC interface.|The phone no longer works.
+com.zte.linkspeedup|9||Network acceleration.|Known to stop the phone from starting (bootloop).
+com.zte.powersavemode|9||Battery settings of the system.|Battery settings break.
+cn.nubia.controlcenter|9||Quick settings panel for Wi-Fi, data and more.|The control center disappears.
+cn.nubia.bootanimationinfo|9||Used while the phone starts.|The phone may not start.
+cn.nubia.fan|9|g|Controls the cooling fan.|The fan stops working and the phone gets hot.
+cn.nubia.launcher|9||REDMAGIC home screen.|No home screen, unless another one is set.
+com.zte.mifavor.launcher|9||Home screen.|No home screen, unless another one is set.
+com.android.ztescreenshot|8||Takes screenshots.|Screenshots with the buttons stop working.
+com.zte.fingerprints|9||Fingerprint service.|Fingerprint unlock stops working.
+com.ztefingerprint.service|9||Fingerprint service.|Fingerprint unlock stops working.
+cn.nubia.gpu.drivers|8|g|Graphics settings for games.|Graphics settings and possibly game performance.
+cn.nubia.gamepi|8|g|Game optimization behind Game Space.|Game Space may stop working properly.
+cn.nubia.gamelauncher|8|g|Game Space.|Game Space, its fan and performance controls.
+cn.nubia.gamehelpmodule|8|g|Game macros and shoulder button help.|Macros in Game Space.
+cn.nubia.monitor|8|g|Performance monitor used while gaming.|Live figures in Game Space.
+cn.nubia.jobdispatcher|8||Updates basic data of system parts.|Unknown side effects.
+cn.nubia.powersaving|8||Power saving of the manufacturer.|Battery options in Settings.
+cn.nubia.ramdisk|8||Memory feature of the manufacturer.|Unknown side effects.
+cn.nubia.security2|8||Security center with many system settings.|Several settings pages.
+cn.nubia.bluetooth.opp|8||Bluetooth file transfer.|Receiving files over Bluetooth.
+cn.nubia.musicpicker.preset|8||Ringtone picker.|You can no longer pick a ringtone.
+cn.nubia.ziconunity|8||Draws the app icons of the theme.|Icons may look wrong.
+cn.nubia.sar|8||Radio related system service.|Unknown effect on reception.
+cn.nubia.persist|8||Hidden system service.|Unknown side effects.
+cn.nubia.sensor|8||Sensor calibration.|Sensors can no longer be calibrated.
+cn.nubia.error.dialog|8||Shows system error messages.|Unknown side effects.
+cn.nubia.processmanager|8||Process manager of the manufacturer.|Unknown side effects.
+cn.nubia.contrycode|8||Detects the country for system settings.|Unknown effect on regional settings.
+cn.nubia.setupwizard|8||First setup of the phone.|Can break sign-in features; it does nothing after setup anyway.
+com.zte.setupwizard|8||First setup of the phone.|Can break sign-in features; it does nothing after setup anyway.
+cn.nubia.systemupdate|8||System updates.|No more security updates.
+cn.nubia.upgradeservice|8||System updates.|No more security updates.
+com.redmagic.ota|8||System updates.|No more security updates.
+com.zte.zdm|8||System updates.|No more security updates.
+com.zte.zdm.omacp|8||Receives internet and MMS settings from your provider.|MMS or mobile data may need manual setup.
+cn.nubia.owlsystem|1|b|Collects usage data for nubia.|Nothing you notice.
+cn.nubia.behaviordetection|1|b|Collects how you use apps.|Nothing you notice.
+cn.nubia.identity|1|b|Advertising identity for personal recommendations.|Nothing you notice.
+cn.nubia.aftersale|1|b|Logs and location for after-sales service.|Remote diagnosis by the service center.
+cn.nubia.woodpecker|1|b|Collects logs.|Nothing you notice.
+com.zte.zdmdaemon|1|b|Collects logs and device data.|Nothing you notice.
+com.zte.zdmdaemon.install|1|b|Helper of the ZTE data collection.|Nothing you notice.
+cn.nubia.neopush|1|b|Push messages from nubia itself.|Advertising and news from nubia. Other notifications keep working.
+cn.nubia.hybrid|1|b|Chinese "quick apps" and their ads.|Quick apps.
+cn.nubia.quickappwebserver|1|b|Helper of the quick apps.|Quick apps.
+cn.nubia.yulorepage|1|b|Chinese yellow pages.|Nothing outside China.
+cn.nubia.extcard|1||Chinese payment and transit cards.|Nothing outside China.
+cn.nubia.paycomponent|1||Chinese payments.|Paying in nubia's own stores.
+cn.nubia.autoagingtest|1||Hidden factory test.|Nothing you notice.
+cn.nubia.factory|1||Hidden factory test.|Hardware tests by code.
+cn.nubia.advanced|1||Hidden Bluetooth and Wi-Fi test.|Nothing you notice.
+com.zte.emode|1||Hidden factory test.|Hardware tests by code.
+com.zte.emodeservice|1|b|Logs of the factory test.|Nothing you notice.
+com.zte.burntest.camera|1||Hidden camera stress test.|Nothing you notice.
+cn.nubia.phonemanualintegrate.preset|1||User guide.|The built-in manual.
+com.zte.privacypolicy|1||Shows a privacy policy.|Nothing you notice.
+cn.nubia.garbagecleanwidget|1|b|One-tap cleaning widget.|That widget.
+cn.nubia.neostore|2|b|nubia app store.|Updates of nubia's own apps through that store.
+cn.nubia.cloud|2|b|nubia cloud storage.|Cloud sync with nubia. Save your data first.
+cn.nubia.accounts|2|b|nubia account.|Signing in to nubia; Game Space may ask for it.
+cn.nubia.browser|2|b|REDMAGIC browser.|This browser and its bookmarks.
+cn.nubia.antivirus|2|b|Virus scanner. Play Protect does this too.|Scans by this app.
+cn.nubia.voiceassist|2|b|nubia voice assistant.|This assistant.
+com.zte.assistant|2|b|ZTE voice assistant.|This assistant.
+cn.nubia.smartrecognition|2|b|Recognizes text and objects on screen.|Smart recognition.
+cn.nubia.quicksearchbox|2|b|Search bar of the manufacturer.|Search from the home screen.
+cn.nubia.edge|2|b|Smart sidebar.|The sidebar.
+cn.nubia.entertainmenttoolbox|2|b|Entertainment tools.|These tools.
+cn.nubia.heartrate|2||Heart rate measurement.|Heart rate measurement.
+cn.nubia.gif|2||Makes GIFs.|Making GIFs in the gallery.
+cn.nubia.diyaod|2||Designs for the always-on display.|Your own always-on designs.
+cn.nubia.clock.widget.preset|2|b|Clock widget.|The clock widget; the clock app stays.
+com.zte.weather|2|b|Weather app.|Weather and its widget.
+com.zte.easymode|2||Simple mode with large icons.|Easy mode.
+com.zte.onekeycp|2|b|Connects the phone to a PC.|PC connection by ZTE. USB keeps working.
+com.sohu.inputmethod.sogou.nubia|2|b|Chinese keyboard.|This keyboard. Set another one first.
+com.tencent.soter.soterserver|2|b|Fingerprint payments in WeChat.|WeChat Pay by fingerprint.
+cn.nubia.gallery3d|3|b|REDMAGIC gallery.|This gallery. Photos themselves stay.
+cn.nubia.video|3||Video player.|This player. Videos themselves stay.
+com.zte.videoplayer|3||Video player.|This player. Videos themselves stay.
+cn.nubia.photoeditor|3||Photo editor.|Editing in the gallery.
+cn.nubia.share|3||Shares videos.|Sharing from the video app.
+cn.zte.recorder|3||Voice recorder.|This recorder; call recording may use it.
+cn.nubia.touping|3||Casts the screen.|Screen casting by nubia.
+cn.nubia.fastpair|3|b|Pairs nubia earphones.|Quick pairing of nubia earphones.
+cn.nubia.gamenotes|3|g|Notes while gaming.|Game notes.
+cn.nubia.virtualgamehandle|3|g|On-screen game controller.|The virtual controller.
+cn.nubia.keymapcenter|3|g|Maps controller buttons to the screen.|Button mapping for controllers.
+cn.nubia.gamehighlights|3|g|Records game highlights.|REDMAGIC moments.
+cn.nubia.dynamicwallpaper|3|b|Video wallpapers.|Moving wallpapers.
+cn.nubia.gallerylockscreen|3|b|Wallpapers on the lock screen.|Changing lock screen pictures.
+cn.nubia.apptimelock|0||Time limits per app.|App time limits.
+cn.nubia.applockmanager|0||Locks apps.|App lock. Turn it off first.
+com.zte.privacyzone|0||Private space and app lock.|Files in the private space. Move them out first.
+cn.nubia.doubleapp|0||Second copy of apps.|Cloned apps and their data.
+cn.nubia.faceid|0||Face unlock.|Face unlock. Turn it off first.
+com.zte.faceverify|0||Face unlock.|Face unlock. Turn it off first.
+cn.nubia.databackup|0||Backup by nubia.|Restoring backups made with it.
+cn.nubia.zappdatabackup|0||App backup by nubia.|Restoring backups made with it.
+com.zte.zbackup.platservice|0|b|ZTE backup service.|Restoring backups made with it.
+cn.nubia.harassintercept|0||Blocks spam calls and messages.|This spam filter.
+cn.nubia.deskclock.preset|0||Clock and alarms.|Your alarms, unless you have another clock.
+cn.nubia.calendar.preset|0||Calendar.|This calendar app.
+cn.nubia.contacts|0||Contacts.|This contacts app; the contacts stay.
+cn.nubia.myfile|0||File manager.|This file manager.
+cn.nubia.filebrowser|0||File manager.|This file manager.
+cn.nubia.supersnap|0||Long and special screenshots.|Scrolling screenshots.
+cn.nubia.thememanager|0||Themes.|Changing themes.
+cn.nubia.theme.apply|0||Applies themes.|Changing themes.
+com.zte.beautify|0||Themes.|Changing themes.
+cn.nubia.packageoptimization|0||Optimizes installed apps.|Unknown side effects.
+cn.nubia.forbid.selfstart.provider|0||Controls which apps may start by themselves.|The auto-start settings.
+com.zte.heartyservice.strategy|0||Closes background apps.|Automatic closing by ZTE.
+# --- Google ---
+com.google.android.feedback|1|bo|Sends feedback to Google.|Nothing you notice.
+com.google.android.adservices.api|1|bo|Advertising topics by Google.|Personal ads in apps.
+com.android.adservices.api|1|bo|Advertising topics of Android.|Personal ads in apps.
+com.google.android.gms.location.history|1|o|Empty shell for location history.|Nothing you notice.
+com.google.android.apps.subscriptions.red|2|bo|Google One.|Managing Google storage in this app.
+com.google.android.videos|2|bo|Google TV.|This app.
+com.google.android.apps.magazines|2|bo|Google News.|This app.
+com.google.android.apps.podcasts|2|bo|Google Podcasts, discontinued.|This app.
+com.google.android.apps.tachyon|2|bo|Google Meet.|Video calls in this app.
+com.google.android.apps.youtube.music|2|bo|YouTube Music.|This app.
+com.google.android.apps.bard|2|bo|Gemini assistant.|Gemini.
+com.google.ar.core|2|bo|Augmented reality.|AR in apps such as Pokémon GO.
+com.google.android.projection.gearhead|2|bo|Android Auto.|Android Auto in the car.
+com.google.android.gms.supervision|2|bo|Parental controls.|Family Link on this phone.
+com.google.android.googlequicksearchbox|3|bo|Google app: search, Discover and assistant.|"Hey Google", Discover and the search widget.
+com.google.android.youtube|3|bo|YouTube.|This app.
+com.google.android.apps.maps|3|bo|Google Maps.|Navigation in this app.
+com.google.android.apps.docs|3|bo|Google Drive.|This app; files stay online.
+com.google.android.apps.photos|3|bo|Google Photos.|Photo backup by this app. Check that everything is saved.
+com.google.android.gm|3|bo|Gmail.|This mail app; the mail stays online.
+com.google.android.calendar|3|bo|Google Calendar.|This calendar and its reminders.
+com.google.android.apps.nbu.files|3|bo|Files by Google.|This file manager.
+com.google.android.apps.walletnfcrel|0|bo|Google Wallet.|Contactless payments.
+com.google.android.apps.restore|0|bo|Restores backups after a reset.|Only needed when setting up a phone.
+com.google.android.as|0|bo|Smart suggestions, live captions.|Live captions and smart suggestions.
+com.google.android.as.oss|0|bo|Helper of the smart suggestions.|Live captions and smart suggestions.
+com.google.android.marvin.talkback|0|o|Screen reader for blind people.|TalkBack.
+com.google.android.tts|0|bo|Speech.|Spoken text in navigation and apps.
+com.google.android.partnersetup|0|bo|Links Google services to the manufacturer.|Unclear; little is known.
+com.android.chrome|0|bo|Chrome.|This browser; passkeys may stop working.
+com.google.android.contacts|0|bo|Google Contacts.|This app; the contacts stay.
+com.google.android.deskclock|0|o|Google Clock.|Your alarms. On some phones alarm sound breaks for every app.
+com.google.android.apps.messaging|8|bo|Google Messages.|SMS. On some phones it does not work again after reinstalling.
+com.google.android.apps.wellbeing|8|bo|Digital Wellbeing.|The Settings app crashes on some phones.
+com.google.android.apps.turbo|8|bo|Device health: battery predictions.|Battery pages in Settings.
+com.google.android.setupwizard|8|o|First setup of the phone.|Mobile identity and sign-in features.
+com.google.android.safetycenter.resources|9|o|Safety center.|Security and privacy settings crash.
+# --- Android ---
+com.android.egg|1||Hidden Android version game.|The game.
+com.android.traceur|1||Records system traces for developers.|System tracing.
+com.android.theme.font.notoserifsource|1||Extra font.|This font.
+com.android.dreams.basic|2||Screen saver while charging.|This screen saver.
+com.android.dreams.phototable|2||Photo screen saver.|This screen saver.
+com.android.printservice.recommendation|2||Suggests printer apps.|Printer suggestions; printing stays.
+com.google.android.printservice.recommendation|2|o|Suggests printer apps.|Printer suggestions; printing stays.
+com.android.bluetoothmidiservice|2||Musical instruments over Bluetooth.|MIDI instruments over Bluetooth.
+com.android.hotspot2.osulogin|2||Signs in to certain public Wi-Fi networks.|Hotspot 2.0 sign-up.
+com.android.quicksearchbox|2|b|Old search app.|This search app.
+com.android.music|2||Old music player.|This player. Music itself stays.
+com.android.bookmarkprovider|0||Leftover from the old browser.|Some old browsers crash without it.
+com.android.wallpaper.livepicker|0||Picks live wallpapers.|Live wallpapers.
+com.android.apps.tag|0||Reads NFC tags.|Reading NFC tags; payments stay.
+com.android.companiondevicemanager|0||Pairs watches and other devices.|Pairing a watch.
+com.android.credentialmanager|0||Passwords and passkeys.|Signing in with passkeys.
+com.android.bips|8||Printing.|The Settings app crashes on several phones.
+com.android.printspooler|8||Printing.|Connection preferences in Settings crash on most phones.
+com.android.htmlviewer|8||Shows web pages inside apps.|Known to stop some phones from starting.
+com.android.soundpicker|8||Ringtone picker.|You can no longer pick a ringtone.
+com.android.managedprovisioning|8||Work profile.|Work profiles.
+com.android.backupconfirm|8||Backup to a computer.|ADB backup.
+com.android.pacprocessor|8||Automatic proxy.|Networks with an automatic proxy.
+com.android.proxyhandler|8||Proxy.|Networks with a proxy.
+com.android.statementservice|9||Checks which app may open a link.|Links no longer open in the right app.
+com.android.intentresolver|9||The share menu.|Sharing and choosing apps.
+com.android.settings.intelligence|8||Search in Settings.|Search and suggestions in Settings.
+# --- Extras by manufacturers ---
+com.facebook.appmanager|1|b|Updates Facebook apps in the background.|Nothing; Facebook works without it.
+com.facebook.services|1|b|Facebook background service.|Nothing; Facebook works without it.
+com.facebook.system|1|b|Installs Facebook apps.|Nothing; Facebook works without it.
+com.netflix.partner.activation|1|b|Links Netflix to the manufacturer.|Nothing; Netflix works without it.
+com.microsoft.appmanager|2|b|Link to Windows.|Connection with a Windows PC.
+com.microsoft.skydrive|2|b|OneDrive.|This app; files stay online.
+com.microsoft.office.officehubrow|2|b|Microsoft Office.|This app.
+com.linkedin.android|2|b|LinkedIn.|This app.
+com.booking|2|b|Booking.com.|This app.
+com.amazon.mShop.android.shopping|2|b|Amazon Shopping.|This app.
+com.facebook.katana|3|b|Facebook.|This app.
+com.instagram.android|3|b|Instagram.|This app.
+com.netflix.mediaclient|3|b|Netflix.|This app.
+com.zhiliaoapp.musically|3|b|TikTok.|This app.

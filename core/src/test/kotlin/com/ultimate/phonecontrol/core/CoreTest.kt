@@ -224,4 +224,26 @@ class CoreTest {
         val r = Report(1, 80, 90, 1, 2, 3, 4, listOf(Finding("a", "b", "c", 2)), listOf(Outcome("x", Status.NEEDS_ACCESS, "y", Access.SHELL)))
         assertEquals(r, Report.fromJson(r.toJson()))
     }
+
+    @Test fun memoryOutputIsParsed() {
+        val m = Memory.parse("  RSS NAME\n 1000 com.a.b\n  500 com.a.b:push\n 9000 system_server\n  70 /vendor/bin/hw/android.hw\n")
+        assertEquals(mapOf("com.a.b" to 1500L * 1024), m)
+    }
+
+    @Test fun vitalSystemAppsAreNeverRemovable() {
+        listOf("com.android.systemui", "com.android.providers.media.module", "com.google.android.networkstack", "com.qualcomm.qti.ims", "com.android.wifi.resources", "com.android.se", "com.google.android.ext.services")
+            .forEach { assertFalse(it, AppsRepo.removable(it, 10_050)) }
+        assertFalse(AppsRepo.removable("com.example.sys", 1000))
+        listOf("com.facebook.appmanager", "com.android.egg", "com.android.deskclock", "com.google.android.youtube").forEach { assertTrue(it, AppsRepo.removable(it, 10_050)) }
+    }
+
+    @Test fun systemAppListIsValid() {
+        val k = Debloat.known
+        assertTrue(k.size > 150)
+        k.forEach { (p, v) -> assertTrue(p, v.level in setOf(0, 1, 2, 3, 8, 9) && v.what.isNotBlank() && v.lose.isNotBlank() && v.flags.all { it in "bgo" }) }
+        // No profile ever takes something risky, the fan, Game Space or updates.
+        DebloatProfile.entries.forEach { d -> k.filter { d.takes(it.value) }.forEach { (p, v) -> assertTrue(p, v.level in 1..3) } }
+        listOf("cn.nubia.fan", "com.zte.linkspeedup", "androidzte", "cn.nubia.gamelauncher", "cn.nubia.systemupdate", "com.android.printspooler").forEach { assertTrue(it, k.getValue(it).level >= 8) }
+        assertTrue(k.none { DebloatProfile.GAMING.takes(it.value) && 'g' in it.value.flags })
+    }
 }

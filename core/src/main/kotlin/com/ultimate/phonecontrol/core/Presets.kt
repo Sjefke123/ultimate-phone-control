@@ -47,11 +47,11 @@ object Presets {
         Preset("p_ultra", tr(S.ultimate_battery_saver), tr(S.longest_battery_life_display_radios_and), PresetGroup.PROFILE, mapOf(
             BATTERY_SAVER to 1, SAVER_BOOST to 1, FAST_DOZE to 1, DATA_SAVER to 1, MOBILE_5G to 0, REFRESH to 60, DARK to 2, AUTO_BRIGHTNESS to 0, BRIGHTNESS to 15,
             TIMEOUT to 15, ANIMATION to 0, AOD to 0, PICKUP to 0, NOTIF_WAKE to 0, HAPTIC to 0, SYNC to 0, WIFI_SCAN to 0, BLE_SCAN to 0, MOBILE_ALWAYS_ON to 0,
-            BLUETOOTH to 0, LOCATION to 0, FAN to 0, ADAPTIVE_BATTERY to 1, RESTRICT_UNUSED to 1),
+            BLUETOOTH to 0, NFC to 0, WIFI_WAKE to 0, TAP_WAKE to 0, LOCATION to 0, FAN to 0, ADAPTIVE_BATTERY to 1, RESTRICT_UNUSED to 1),
             tr(S.mail_and_social_apps_update_only)),
         Preset("p_saver", tr(S.battery_saver), tr(S.clearly_longer_battery_life_while_everything), PresetGroup.PROFILE, mapOf(
             BATTERY_SAVER to 1, SAVER_BOOST to 1, FAST_DOZE to 1, REFRESH to 60, DARK to 2, AUTO_BRIGHTNESS to 0, BRIGHTNESS to 25, TIMEOUT to 30, AOD to 0, PICKUP to 0,
-            WIFI_SCAN to 0, BLE_SCAN to 0, MOBILE_ALWAYS_ON to 0, FAN to 0, ADAPTIVE_BATTERY to 1),
+            WIFI_SCAN to 0, BLE_SCAN to 0, WIFI_WAKE to 0, MOBILE_ALWAYS_ON to 0, FAN to 0, ADAPTIVE_BATTERY to 1),
             tr(S.the_display_is_dimmer_and_60)),
         Preset("p_balanced", tr(S.balanced), tr(S.for_every_day_smooth_without_waste), PresetGroup.PROFILE, mapOf(
             BATTERY_SAVER to 0, SAVER_TRIGGER to 20, ADAPTIVE_BATTERY to 1, REFRESH to 120, AUTO_BRIGHTNESS to 1, TIMEOUT to 60, ANIMATION to 100, SYNC to 1, DND to 0,

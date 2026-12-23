@@ -49,7 +49,10 @@ enum class Knob(@param:androidx.annotation.StringRes val labelId: Int, val acces
     SAVER_BOOST(S.stronger_battery_saver, Access.SECURE),
     NOTIF_WAKE(S.wake_display_for_notifications, Access.SECURE),
     DATA_SAVER(S.data_saver, Access.SHELL),
-    MOBILE_5G(S.n_5g, Access.SHELL);
+    MOBILE_5G(S.n_5g, Access.SHELL),
+    NFC(S.nfc, Access.SHELL),
+    WIFI_WAKE(S.wifi_wake, Access.SECURE),
+    TAP_WAKE(S.tap_wake, Access.SECURE);
     val label get() = tr(labelId)
 
     fun format(v: Int): String = when (this) {
@@ -91,6 +94,7 @@ object SystemControl {
             !c.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY) -> tr(S.this_device_has_no_mobile_network)
             else -> null
         }
+        Knob.NFC -> if (!c.packageManager.hasSystemFeature(PackageManager.FEATURE_NFC)) tr(S.no_nfc) else null
         Knob.FIXED_PERFORMANCE -> if (Build.VERSION.SDK_INT < 30) tr(S.requires_android_11_or_newer) else null
         else -> null
     }
@@ -138,6 +142,7 @@ object SystemControl {
                 Knob.SAVER_BOOST -> tuned("battery_saver_constants", saverPolicy)
                 Knob.DATA_SAVER -> if (!Shell.ready) null else Shell.exec("cmd", "netpolicy", "get", "restrict-background").out.let {
                     if ("enabled" in it) 1 else if ("disabled" in it) 0 else null }
+                Knob.NFC -> android.nfc.NfcAdapter.getDefaultAdapter(c)?.let { if (it.isEnabled) 1 else 0 }
                 Knob.MOBILE_5G -> networkMask()?.let { if (it and NR != 0L) 1 else 0 }
                 else -> stored(k)?.let { (table, key) -> get(table, key) }
             }
@@ -153,6 +158,8 @@ object SystemControl {
         Knob.AOD -> "secure" to "doze_always_on"
         Knob.PICKUP -> "secure" to "doze_pulse_on_pick_up"
         Knob.NOTIF_WAKE -> "secure" to "doze_enabled"
+        Knob.WIFI_WAKE -> "global" to "wifi_wakeup_enabled"
+        Knob.TAP_WAKE -> "secure" to "double_tap_to_wake"
         Knob.EXTRA_DIM -> "secure" to "reduce_bright_colors_activated"
         Knob.LOCATION -> "secure" to "location_mode"
         Knob.BLUETOOTH -> "global" to "bluetooth_on"
@@ -246,7 +253,7 @@ object SystemControl {
         if (error != null) return@withContext Outcome(label, Status.FAILED, error)
         if (k == Knob.FIXED_PERFORMANCE) return@withContext Outcome(label, Status.DONE, tr(S.command_accepted_android_does_not_allow))
         var now = read(k)
-        repeat(if (k == Knob.BLUETOOTH) 25 else 8) { if (now != null && !same(k, now!!, v)) { delay(150); now = read(k) } }
+        repeat(if (k == Knob.BLUETOOTH || k == Knob.NFC) 25 else 8) { if (now != null && !same(k, now!!, v)) { delay(150); now = read(k) } }
         when {
             now == null || same(k, now!!, v) -> Outcome(label, Status.DONE, before?.let { tr(S.was, k.format(it)) } ?: "")
             k == Knob.BATTERY_SAVER && v == 1 -> Outcome(label, Status.FAILED, tr(S.android_does_not_allow_this_while))
@@ -259,7 +266,7 @@ object SystemControl {
         val err = runCatching { if (write(k, v)) null else tr(S.android_refused_the_change) }.getOrElse { it.message ?: tr(S.unknown_error) }
         if (err != null) return@withContext err
         var now = read(k)
-        repeat(5) { if (now != null && !same(k, now!!, v)) { delay(150); now = read(k) } }
+        repeat(if (k == Knob.BLUETOOTH || k == Knob.NFC) 25 else 5) { if (now != null && !same(k, now!!, v)) { delay(150); now = read(k) } }
         if (now == null || same(k, now!!, v)) null else tr(S.the_device_stayed_at, k.format(now!!))
     }
 
@@ -305,6 +312,7 @@ object SystemControl {
         Knob.FAST_DOZE -> tune("device_idle_constants", DOZE, v == 1)
         Knob.SAVER_BOOST -> tune("battery_saver_constants", saverPolicy, v == 1)
         Knob.DATA_SAVER -> Shell.exec("cmd", "netpolicy", "set", "restrict-background", if (v == 1) "true" else "false").ok
+        Knob.NFC -> { Shell.exec("svc", "nfc", if (v == 1) "enable" else "disable"); true }
         Knob.MOBILE_5G -> setNr(v == 1)
         else -> stored(k)!!.let { (t, key) -> put(t, key, if (v == UNSET) null else "$v") }
     }
