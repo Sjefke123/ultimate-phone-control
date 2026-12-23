@@ -67,7 +67,9 @@ fun PresetsScreen(start: PresetGroup? = null) {
                     }
                 })
                 if (p.cost.isNotEmpty()) Body(p.cost, Modifier.padding(top = 4.dp), Neon.warn)
-                Text(p.relevant().entries.joinToString(" · ") { "${it.key.label} ${it.key.format(it.value).lowercase()}" }, Modifier.padding(vertical = 8.dp), color = Neon.dim, style = MaterialTheme.typography.bodySmall)
+                Text(p.relevant().entries.joinToString(" · ") { "${it.key.label} ${it.key.format(it.value).replaceFirstChar(Char::lowercase)}" }, Modifier.padding(vertical = 8.dp), color = Neon.dim, style = MaterialTheme.typography.bodySmall,
+                    // The full list is in the preview before applying.
+                    maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 NeonButton(if (active == p.id) tr(S.check_again) else tr(S.apply), Modifier.fillMaxWidth(), busy == null) { apply(p) }
             }
         }

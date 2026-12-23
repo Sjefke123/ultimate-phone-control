@@ -80,13 +80,27 @@ class GameService : Service() {
 
     override fun onStartCommand(i: Intent?, flags: Int, startId: Int): Int {
         if (i?.action == STOP) { Core.scope.launch { Core.prefs.set(Prefs.GAME_WATCH, false) }; stopSelf(); return START_NOT_STICKY }
-        ServiceCompat.startForeground(this, 1, note(tr(S.gaming_hub_is_active)),
-            if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0)
-        i?.getStringExtra("pkg")?.let { requested = it }
-        if (i?.getBooleanExtra("watch", false) == true) { watch = true; watching.value = true }
-        if (!looping) { looping = true; scope.launch { loop() } }
-        return START_NOT_STICKY
+        val shown = runCatching {
+            ServiceCompat.startForeground(this, 1, note(tr(S.gaming_hub_is_active)),
+                if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0)
+        }.onFailure { Errors.log(tr(S.game_detection), it) }.isSuccess
+        if (i == null || !shown) {
+            // Android restarted the service after the app was killed: first put the settings of the interrupted game back.
+            scope.launch {
+                Recovery.await()
+                if (shown && Core.prefs.get(Prefs.GAME_WATCH)) resumeWatching() else withContext(Dispatchers.Main) { if (!looping) stopSelf() }
+            }
+            return START_STICKY
+        }
+        i.getStringExtra("pkg")?.let { requested = it }
+        if (i.getBooleanExtra("watch", false)) { watch = true; watching.value = true }
+        startLoop()
+        return START_STICKY
     }
+
+    private fun startLoop() { if (!looping) { looping = true; scope.launch { loop() } } }
+
+    private suspend fun resumeWatching() = withContext(Dispatchers.Main) { watch = true; watching.value = true; startLoop() }
 
     private fun note(text: String): Notification {
         val stop = PendingIntent.getService(this, 2, Intent(this, GameService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE)

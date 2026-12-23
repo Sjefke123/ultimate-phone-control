@@ -122,7 +122,7 @@ class MainActivity : ComponentActivity() {
                 Box(Modifier.fillMaxSize().pointerInput(Unit) { awaitPointerEventScope { while (true) { awaitPointerEvent(PointerEventPass.Initial); if (idle || touched == 0) touched++ } } }) {
                     val moving = motion && !saver && !safe && !idle
                     AnimatedBackdrop(if (safe) Backdrop.MINIMAL else Backdrop.entries.find { it.name == bg } ?: Backdrop.AMOLED, moving, wall)
-                    CompositionLocalProvider(LocalMotion provides moving) { Root(go) { route.value = null } }
+                    CompositionLocalProvider(LocalMotion provides moving) { Root(go) { route.compareAndSet(go, null) } }
                 }
             }
         }
@@ -146,7 +146,8 @@ private fun Root(go: String?, consumed: () -> Unit) {
         else nav.navigate(r) { launchSingleTop = true }
     }
     // Other apps can open this activity: only allow known screens.
-    LaunchedEffect(go) { if (go != null) { if (go in routes) open(go); consumed() } }
+    // The navigation graph only exists after the first layout, so wait for the start screen.
+    LaunchedEffect(go, here != null) { if (go != null && here != null) { if (go in routes) open(go); consumed() } }
     CompositionLocalProvider(LocalNav provides { open(it) }, LocalBack provides { nav.popBackStack() }) {
         Scaffold(containerColor = Color.Transparent, contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0), bottomBar = {
             NavigationBar(containerColor = Color(0xF2050807)) {
