@@ -254,7 +254,6 @@
     <string name="there_is_no_separate_profile_for">There is no separate profile for this brand; the app only uses standard Android features.</string>
 
     <!-- Drain.kt -->
-    <string name="estimated_power_use">Estimated power use</string>
     <string name="restrict_in_the_background">Restrict %1$s in the background</string>
     <string name="allow_in_the_background">Allow %1$s in the background</string>
     <string name="app_not_found">App not found</string>
@@ -1322,4 +1321,9 @@
     <string name="app_name">Ultimate Phone Control</string>
     <string name="w_label">Phone status</string>
     <string name="t_gaming">Gaming</string>
+    <string name="unreadable_needs_shell">Requires: %1$s. Android hides the current value from apps, so it could not be put back.</string>
+    <string name="unreadable">This device does not show the current value, so it is left alone</string>
+    <string name="android_no_longer_asks">Android no longer asks. Turn on %1$s here under Permissions.</string>
+    <string name="choose_precise">%1$s needs the precise option to work here.</string>
+    <string name="runs_system_command">Runs one system command through Shizuku or root. Your files and app data stay as they are.</string>
 </resources>

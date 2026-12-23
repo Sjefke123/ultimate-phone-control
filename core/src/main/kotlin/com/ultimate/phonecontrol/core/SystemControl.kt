@@ -95,6 +95,16 @@ object SystemControl {
         else -> null
     }
 
+    /**
+     * A setting whose current value cannot be read is never changed, because it could not be put back. Returns why, or null if [before] is known.
+     * Fixed performance mode is write-only by design; standard Android has it off.
+     */
+    internal fun unreadable(k: Knob, before: Int?): Outcome? = when {
+        before != null || k == Knob.FIXED_PERFORMANCE -> null
+        !Shell.ready -> Outcome(k.label, Status.NEEDS_ACCESS, tr(S.unreadable_needs_shell, Access.SHELL.title), Access.SHELL)
+        else -> Outcome(k.label, Status.UNSUPPORTED, tr(S.unreadable))
+    }
+
     /** Null means: this value cannot be read. */
     suspend fun read(k: Knob): Int? = withContext(Dispatchers.IO) {
         runCatching {
@@ -166,7 +176,7 @@ object SystemControl {
             "quick_doze_enabled=true,force_all_apps_standby=true,force_background_check=true,optional_sensors_disabled=true,launch_boost_disabled=true,aod_disabled=true"
 
     /** 1 = our values, 0 = factory values, null = the manufacturer uses its own values, which are left alone. */
-    private fun tuned(key: String, ours: String): Int? = when (Settings.Global.getString(cr, key)) { null, "", "null" -> 0; ours -> 1; else -> null }
+    private suspend fun tuned(key: String, ours: String): Int? = when (raw("global", key)) { null, "", "null" -> 0; ours -> 1; else -> null }
 
     private suspend fun tune(key: String, ours: String, on: Boolean): Boolean {
         if (tuned(key, ours) == null) error(tr(S.the_manufacturer_already_uses_its_own))
@@ -197,14 +207,16 @@ object SystemControl {
         return networkMask() == want
     }
 
-    private suspend fun get(table: String, key: String): Int {
-        // Some keys are restricted for regular apps; then we read them through the shell.
-        val direct = runCatching {
-            if (table == "global") Settings.Global.getString(cr, key) else Settings.Secure.getString(cr, key)
-        }
-        val raw = if (direct.isSuccess) direct.getOrNull() else Shell.exec("settings", "get", table, key).out.trim()
-        return raw?.toFloatOrNull()?.toInt() ?: UNSET
+    /** Null means not set. Throws if the value cannot be read: some keys are restricted for regular apps and then need the shell. */
+    private suspend fun raw(table: String, key: String): String? {
+        val direct = runCatching { if (table == "global") Settings.Global.getString(cr, key) else Settings.Secure.getString(cr, key) }
+        if (direct.isSuccess) return direct.getOrNull()
+        val r = Shell.exec("settings", "get", table, key)
+        if (!r.ok) error(r.out)
+        return r.out.trim().takeIf { it != "null" }
     }
+
+    private suspend fun get(table: String, key: String): Int = raw(table, key)?.toFloatOrNull()?.toInt() ?: UNSET
 
     private suspend fun shellFloat(key: String) = Shell.exec("settings", "get", "system", key).out.trim().toFloatOrNull()
 
@@ -229,6 +241,7 @@ object SystemControl {
         // Vibrate to sound is allowed without extra access; only silent affects Do Not Disturb.
         val needed = if (k == Knob.RINGER && v != 0 && before != 0) null else k.access
         if (needed != null && !needed.granted()) return@withContext Outcome(label, Status.NEEDS_ACCESS, tr(S.requires, needed.title), needed)
+        unreadable(k, before)?.let { return@withContext it.copy(label = label) }
         val error = runCatching { if (write(k, v)) null else tr(S.android_refused_the_change) }.getOrElse { it.message ?: tr(S.unknown_error) }
         if (error != null) return@withContext Outcome(label, Status.FAILED, error)
         if (k == Knob.FIXED_PERFORMANCE) return@withContext Outcome(label, Status.DONE, tr(S.command_accepted_android_does_not_allow))

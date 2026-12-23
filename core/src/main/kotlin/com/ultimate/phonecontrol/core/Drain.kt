@@ -78,7 +78,7 @@ object Drain {
     private val alarm = Regex("""^\s+(?:u\d+a\d+|\d+):(\S+) \S+ running, (\d+) wakeups""")
 
     /** App id to estimated mAh since the last full charge. */
-    internal fun parsePower(out: String): Map<Int, Float> = out.lineSequence().dropWhile { tr(S.estimated_power_use) !in it }.drop(1).takeWhile { it.isNotBlank() }
+    internal fun parsePower(out: String): Map<Int, Float> = out.lineSequence().dropWhile { "Estimated power use" !in it }.drop(1).takeWhile { it.isNotBlank() }
         .mapNotNull { power.find(it)?.groupValues }.map { g -> (if (g[2].isNotEmpty()) g[1].toInt() * 100_000 + 10_000 + g[2].toInt() else g[3].toInt()) to g[4].toFloat() }
         .groupBy({ it.first }, { it.second }).mapValues { it.value.sum() }
 

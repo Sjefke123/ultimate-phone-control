@@ -167,12 +167,14 @@ fun AdvancedScreen() {
     LaunchedEffect(tick) { Shell.refresh() }
     val s by Shell.state.collectAsStateWithLifecycle()
     var root by remember { mutableStateOf(false) }
+    var confirm by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
     var title by remember { mutableStateOf("") }
     var out by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var secure by remember(tick) { mutableStateOf(c.has(android.Manifest.permission.WRITE_SECURE_SETTINGS)) }
     val adb = "adb shell pm grant ${c.packageName} android.permission.WRITE_SECURE_SETTINGS"
     fun run(t: String, vararg cmd: String) { busy = true; title = t; scope.launch { val r = Shell.exec(*cmd); out = r.out.take(12_000).ifBlank { if (r.ok) tr(S.success_no_output) else tr(S.failed_code, r.code) }; busy = false } }
+    confirm?.let { (t, act) -> Confirm(t, tr(S.runs_system_command), tr(S.continue_), onDismiss = { confirm = null }, onOk = act) }
     if (root) Confirm(tr(S.use_root), tr(S.the_app_will_then_run_system), tr(S.request_root), onDismiss = { root = false }) { scope.launch { if (!Shell.requestRoot()) c.toast(tr(S.root_was_denied_or_is_not)) } }
     Page(tr(S.advanced)) {
         item { NeonCard(glow = Shell.ready) { Title(s.label); Body(tr(S.everything_below_is_optional_root_is)) } }
@@ -220,8 +222,8 @@ fun AdvancedScreen() {
                     RowItem(tr(S.memory_overview), icon = Icons.Rounded.Storage) { run(tr(S.memory), "dumpsys", "meminfo", "-c") }
                     RowItem(tr(S.temperatures), icon = Icons.Rounded.Thermostat) { run(tr(S.temperatures), "dumpsys", "thermalservice") }
                     RowItem(tr(S.battery_status), icon = Icons.Rounded.BatteryFull) { run(tr(S.battery), "dumpsys", "battery") }
-                    RowItem(tr(S.optimize_apps_in_background), tr(S.can_take_minutes), Icons.Rounded.RocketLaunch) { run(tr(S.optimization), "cmd", "package", "bg-dexopt-job") }
-                    RowItem(tr(S.clear_caches_of_all_apps), icon = Icons.Rounded.CleaningServices) { busy = true; title = tr(S.caches); scope.launch { out = Optimizer.trimCaches().detail; busy = false } }
+                    RowItem(tr(S.optimize_apps_in_background), tr(S.can_take_minutes), Icons.Rounded.RocketLaunch) { confirm = tr(S.optimize_apps_in_background) to { run(tr(S.optimization), "cmd", "package", "bg-dexopt-job") } }
+                    RowItem(tr(S.clear_caches_of_all_apps), icon = Icons.Rounded.CleaningServices) { confirm = tr(S.clear_caches_of_all_apps) to { busy = true; title = tr(S.caches); scope.launch { out = Optimizer.trimCaches().detail; busy = false }; Unit } }
                 }
             }
         }

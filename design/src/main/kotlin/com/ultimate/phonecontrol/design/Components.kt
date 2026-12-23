@@ -58,6 +58,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -273,15 +274,22 @@ fun rememberResumeTick(): Int {
 fun rememberAccessRequest(onResult: () -> Unit = {}): (Access) -> Unit {
     val c = LocalContext.current
     val nav = LocalNav.current
+    val activity = androidx.activity.compose.LocalActivity.current
+    var asked by remember { mutableStateOf<Access?>(null) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
-        // After a permanent denial Android shows no dialog any more; go to settings instead.
-        if (r.values.none { it }) Toast.makeText(c, tr(S.denied_you_can_change_this_under), Toast.LENGTH_LONG).show()
+        val a = asked
+        if (a != null && !a.granted(c)) {
+            // Without a rationale Android will not show its dialog again: the user can then only change it in settings.
+            val final = activity != null && r.filterValues { !it }.keys.none { activity.shouldShowRequestPermissionRationale(it) }
+            if (final && c.openFirst(*a.intents(c).toTypedArray())) c.toast(tr(S.android_no_longer_asks, a.title))
+            else c.toast(if (r.values.any { it }) tr(S.choose_precise, a.title) else tr(S.denied_you_can_change_this_under))
+        }
         onResult()
     }
     return { a ->
         when {
             a == Access.SHELL || a == Access.SECURE -> { Shell.refresh(); nav("advanced") }
-            a.runtimePermissions().isNotEmpty() -> launcher.launch(a.runtimePermissions().toTypedArray())
+            a.runtimePermissions().isNotEmpty() -> { asked = a; launcher.launch(a.runtimePermissions().toTypedArray()) }
             else -> if (!c.openFirst(*a.intents(c).toTypedArray())) Toast.makeText(c, tr(S.this_device_has_no_settings_screen), Toast.LENGTH_LONG).show()
         }
     }

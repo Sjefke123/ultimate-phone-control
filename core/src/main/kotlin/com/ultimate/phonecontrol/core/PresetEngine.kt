@@ -54,9 +54,9 @@ object PresetEngine {
     /** Manual brightness only makes sense after the automatic mode is set. */
     private fun ordered(m: Map<Knob, Int>) = m.entries.sortedBy { it.key == Knob.BRIGHTNESS }
 
-    private class Done(val old: Map<Knob, Int>, val results: Map<Knob, Outcome>) {
-        /** Settings that really changed, with their old value. */
-        val changed get() = old.filterKeys { results[it]?.status == Status.DONE }
+    private class Done(val old: Map<Knob, Int>, val results: Map<Knob, Outcome>, val stuck: Set<Knob>) {
+        /** Settings that really changed, with their old value. Includes the ones that failed halfway and could not be put back yet. */
+        val changed get() = old.filterKeys { results[it]?.status == Status.DONE || it in stuck }
         val open get() = results.filterValues { it.status == Status.FAILED || it.status == Status.NEEDS_ACCESS }.keys
     }
 
@@ -67,7 +67,8 @@ object PresetEngine {
         val results = LinkedHashMap<Knob, Outcome>()
         try {
             for ((k, v) in ordered(values)) results[k] = change(k, v, source, before[k])
-            val done = Done(before, results)
+            val stuck = before.filter { (k, v) -> results[k]?.status == Status.FAILED && SystemControl.read(k).let { it == null || !SystemControl.same(k, it, v) } }.keys
+            val done = Done(before, results, stuck)
             val state = commit(done)
             prefs.edit { e ->
                 state.forEach { (p, v) -> @Suppress("UNCHECKED_CAST") (e.set((p as Pref<Any>).key, v)) }
@@ -89,7 +90,9 @@ object PresetEngine {
         val left = mutableMapOf<Knob, Int>()
         for ((k, v) in ordered(before)) {
             val now = SystemControl.read(k)
-            if (now == null || now == v) continue
+            if (now == v) continue
+            // Not readable now, for example because Shizuku stopped at the restart: try again once access is back.
+            if (now == null) { left[k] = v; continue }
             val r = change(k, v, tr(S.interrupted_change), now)
             if (r.status == Status.DONE) n++ else left[k] = v
         }
@@ -121,10 +124,12 @@ object PresetEngine {
         val from = old(k)
         val no = SystemControl.unsupported(k)
         val need = k.access?.takeIf { !it.granted() }
+        val blind = SystemControl.unreadable(k, from)
         when {
             no != null -> Plan(k, from, v, Status.UNSUPPORTED, no)
             from != null && SystemControl.same(k, from, v) -> Plan(k, from, v, Status.ALREADY, tr(S.already_set))
             need != null -> Plan(k, from, v, Status.NEEDS_ACCESS, tr(S.requires, need.title))
+            blind != null -> Plan(k, from, v, blind.status, blind.detail)
             else -> Plan(k, from, v, Status.DONE, "${from?.let { k.format(it) } ?: tr(S.unknown)} → ${k.format(v)}")
         }
     }

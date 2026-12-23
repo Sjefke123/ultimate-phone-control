@@ -8,6 +8,7 @@ plugins {
 android {
     namespace = "com.ultimate.phonecontrol.core"
     buildFeatures { aidl = true }
+    defaultConfig { testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner" }
 }
 
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }
@@ -26,4 +27,7 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.test.core)
+    androidTestImplementation(libs.test.runner)
+    androidTestImplementation(libs.test.junit)
+    androidTestImplementation(libs.shizuku.api)
 }
