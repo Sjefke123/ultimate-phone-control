@@ -1,5 +1,6 @@
 package com.ultimate.phonecontrol.diagnostics
 
+import com.ultimate.phonecontrol.core.R.string as S
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -48,48 +49,48 @@ fun DiagnosticsScreen(gameActive: Boolean = false) {
     val health by produceState<List<CapResult>?>(null, tick, gameActive, gameWanted) { value = Capabilities.health(gameActive, gameWanted) }
     var errors by remember(tick) { mutableStateOf(Errors.list()) }
     fun go(r: CapResult) = nav(if (r.needs == Access.SHELL || r.needs == Access.SECURE) "advanced" else "permissions")
-    Page("Diagnostics") {
+    Page(tr(S.diagnostics)) {
         val h = health
-        if (h == null) item { Loading("Checking") } else {
-            val all = h + Access.entries.map { a -> CapResult("Permissions", a.title, if (a.granted()) Cap.WORKS else Cap.NEEDS_ACCESS, if (a.granted()) "Granted" else a.why, a.takeIf { !it.granted() }) }
+        if (h == null) item { Loading(tr(S.checking)) } else {
+            val all = h + Access.entries.map { a -> CapResult(tr(S.permissions), a.title, if (a.granted()) Cap.WORKS else Cap.NEEDS_ACCESS, if (a.granted()) tr(S.granted) else a.why, a.takeIf { !it.granted() }) }
             item { NeonCard { Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { Cap.entries.forEach { k -> Column(horizontalAlignment = Alignment.CenterHorizontally) { Title("${all.count { it.cap == k }}", color = capLook(k).second); Text(k.title, color = Neon.dim, style = MaterialTheme.typography.labelMedium) } } } } }
             all.groupBy { it.group }.forEach { (g, items) -> item { Head(g) }; item { NeonCard { items.forEach { r -> CapRow(r) { go(r) } } } } }
         }
-        item { Head("Error history") }
+        item { Head(tr(S.error_history)) }
         item {
             NeonCard {
-                if (errors.isEmpty()) Body("No errors recorded.")
+                if (errors.isEmpty()) Body(tr(S.no_errors_recorded))
                 else {
                     val f = remember { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT) }
                     errors.take(10).forEach { RowItem(it.where, "${f.format(Date(it.time))}. ${it.message}", Icons.Rounded.ErrorOutline, Neon.bad) }
-                    GhostButton("Clear error history", Modifier.fillMaxWidth()) { Errors.clear(); errors = emptyList() }
+                    GhostButton(tr(S.clear_error_history), Modifier.fillMaxWidth()) { Errors.clear(); errors = emptyList() }
                 }
             }
         }
-        item { Head("Device") }
+        item { Head(tr(S.device)) }
         item {
             NeonCard(glow = RedMagic.detected) {
                 Title(if (RedMagic.detected) RedMagic.name else "${Build.MANUFACTURER} ${Build.MODEL}")
-                KeyValue("Device profile", prof.name); KeyValue("Android", "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})"); KeyValue("Security patch", Build.VERSION.SECURITY_PATCH)
-                KeyValue("Build", Build.DISPLAY); KeyValue("Processor", DeviceInfo.soc); KeyValue("Architecture", Build.SUPPORTED_ABIS.first())
-                val m = c.resources.displayMetrics; KeyValue("Screen area", "${m.widthPixels} × ${m.heightPixels}, ${m.densityDpi} dpi"); KeyValue("Maximum Hz", "${SystemControl.maxRefresh} Hz")
-                snap?.let { KeyValue("RAM", it.ramTotal.asBytes()); KeyValue("Storage", it.diskTotal.asBytes()) }
+                KeyValue(tr(S.device_profile), prof.name); KeyValue("Android", tr(S.api, Build.VERSION.RELEASE, Build.VERSION.SDK_INT)); KeyValue(tr(S.security_patch), Build.VERSION.SECURITY_PATCH)
+                KeyValue(tr(S.build), Build.DISPLAY); KeyValue(tr(S.processor), DeviceInfo.soc); KeyValue(tr(S.architecture), Build.SUPPORTED_ABIS.first())
+                val m = c.resources.displayMetrics; KeyValue(tr(S.screen_area), tr(S.dpi, m.widthPixels, m.heightPixels, m.densityDpi)); KeyValue(tr(S.maximum_hz), tr(S.hz_2, SystemControl.maxRefresh))
+                snap?.let { KeyValue("RAM", it.ramTotal.asBytes()); KeyValue(tr(S.storage), it.diskTotal.asBytes()) }
             }
         }
-        item { NeonCard { Title("Tips for ${prof.name}"); prof.tips.forEach { RowItem(it, icon = Icons.Rounded.Lightbulb) }
-            prof.backgroundScreens.forEach { (pk, cl) -> GhostButton("Open background management", Modifier.fillMaxWidth()) { if (!c.openFirst(component(pk, cl))) AppsRepo.openInfo(c.packageName) } } } }
+        item { NeonCard { Title(tr(S.tips_for, prof.name)); prof.tips.forEach { RowItem(it, icon = Icons.Rounded.Lightbulb) }
+            prof.backgroundScreens.forEach { (pk, cl) -> GhostButton(tr(S.open_background_management), Modifier.fillMaxWidth()) { if (!c.openFirst(component(pk, cl))) AppsRepo.openInfo(c.packageName) } } } }
         item {
             NeonCard {
-                Title("Compatibility test")
-                Body("Tests every feature on your device. Settings are read and written back with the same value, so nothing changes.", Modifier.padding(vertical = 8.dp))
-                NeonButton(if (p != null) "Testing ${(p!! * 100).toInt()}%" else "Test everything", Modifier.fillMaxWidth(), p == null, Icons.Rounded.FactCheck) { p = 0f; scope.launch { try { res = Capabilities.scan { p = it } } finally { p = null } } }
+                Title(tr(S.compatibility_test))
+                Body(tr(S.tests_every_feature_on_your_device), Modifier.padding(vertical = 8.dp))
+                NeonButton(if (p != null) tr(S.testing, (p!! * 100).toInt()) else tr(S.test_everything), Modifier.fillMaxWidth(), p == null, Icons.Rounded.FactCheck) { p = 0f; scope.launch { try { res = Capabilities.scan { p = it } } finally { p = null } } }
             }
         }
         res?.let { l ->
             item { NeonCard { Cap.entries.forEach { k -> KeyValue(k.title, "${l.count { it.cap == k }}") }
-                GhostButton("Share result", Modifier.fillMaxWidth()) {
-                    val t = "${Build.BRAND} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}\n" + l.joinToString("\n") { "[${it.cap.title}] ${it.group} / ${it.title}: ${it.detail}" }
-                    c.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, t), "Share"))
+                GhostButton(tr(S.share_result), Modifier.fillMaxWidth()) {
+                    val t = tr(S.android_2, Build.BRAND, Build.MODEL, Build.VERSION.RELEASE) + l.joinToString("\n") { "[${it.cap.title}] ${it.group} / ${it.title}: ${it.detail}" }
+                    c.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, t), tr(S.share)))
                 } } }
             l.groupBy { it.group }.forEach { (g, items) ->
                 item { Head(g) }
@@ -119,18 +120,18 @@ fun HistoryScreen() {
     val scope = Core.actions
     var out by remember { mutableStateOf<Outcome?>(null) }
     val f = remember { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM) }
-    Page("Changes") {
-        item { NeonCard { Body("Every system change with its old and new value. The app itself reverts failed changes.") } }
+    Page(tr(S.changes)) {
+        item { NeonCard { Body(tr(S.every_system_change_with_its_old)) } }
         out?.let { item { NeonCard(glow = true) { OutcomeRow(it) } } }
-        if (rows.isEmpty()) item { NeonCard { Body("No changes yet.") } }
+        if (rows.isEmpty()) item { NeonCard { Body(tr(S.no_changes_yet)) } }
         items(rows, { it.id }) { t ->
             val k = Knob.entries.find { it.name == t.knob }
             val st = Status.entries.find { it.name == t.status } ?: Status.FAILED
             NeonCard {
                 OutcomeRow(Outcome(k?.label ?: t.knob, st, t.detail))
-                if (k != null) KeyValue("From → to", "${t.oldValue?.let { k?.format(it) } ?: "unknown"} → ${k?.format(t.newValue) ?: t.newValue}")
-                KeyValue("Source", t.source); KeyValue("Permission", t.access); KeyValue("Time", f.format(Date(t.time)))
-                if (t.reverted) Body("Reverted") else if (k != null && st == Status.DONE && t.oldValue != null) GhostButton("Revert") { scope.launch { out = PresetEngine.revert(t) } }
+                if (k != null) KeyValue(tr(S.from_to), "${t.oldValue?.let { k?.format(it) } ?: "unknown"} → ${k?.format(t.newValue) ?: t.newValue}")
+                KeyValue(tr(S.source), t.source); KeyValue(tr(S.permission), t.access); KeyValue(tr(S.time), f.format(Date(t.time)))
+                if (t.reverted) Body(tr(S.reverted)) else if (k != null && st == Status.DONE && t.oldValue != null) GhostButton(tr(S.revert)) { scope.launch { out = PresetEngine.revert(t) } }
             }
         }
     }
@@ -141,19 +142,19 @@ fun PermissionsScreen() {
     var tick by remember { mutableIntStateOf(0) }
     val resume = rememberResumeTick()
     val ask = rememberAccessRequest { tick++ }
-    Page("Access for this app") {
-        item { NeonCard { Body("Everything is optional. Without access the related feature stays off and the app explains why.") } }
+    Page(tr(S.access_for_this_app)) {
+        item { NeonCard { Body(tr(S.everything_is_optional_without_access_the)) } }
         if (Build.VERSION.SDK_INT >= 33) item {
             NeonCard {
-                Title("Is a switch greyed out?")
-                Body("Android sometimes blocks this for apps from outside the Play Store. Open App info, tap the three dots at the top right and choose Allow restricted settings.", Modifier.padding(vertical = 8.dp))
+                Title(tr(S.is_a_switch_greyed_out))
+                Body(tr(S.android_sometimes_blocks_this_for_apps), Modifier.padding(vertical = 8.dp))
                 val c = LocalContext.current
-                GhostButton("Open App info") { AppsRepo.openInfo(c.packageName) }
+                GhostButton(tr(S.open_app_info)) { AppsRepo.openInfo(c.packageName) }
             }
         }
         items(Access.entries, { it.name }) { a ->
             val ok = remember(tick, resume) { a.granted() }
-            NeonCard { RowItem(a.title, a.why, if (ok) Icons.Rounded.CheckCircle else Icons.Rounded.Lock, if (ok) LocalAccent.current.main else Neon.warn); if (ok) Body("Access granted") else GhostButton(if (a == Access.SHELL || a == Access.SECURE) "Set up" else "Grant access") { ask(a) } }
+            NeonCard { RowItem(a.title, a.why, if (ok) Icons.Rounded.CheckCircle else Icons.Rounded.Lock, if (ok) LocalAccent.current.main else Neon.warn); if (ok) Body(tr(S.access_granted)) else GhostButton(if (a == Access.SHELL || a == Access.SECURE) tr(S.set_up) else tr(S.grant_access)) { ask(a) } }
         }
     }
 }
@@ -171,71 +172,71 @@ fun AdvancedScreen() {
     var busy by remember { mutableStateOf(false) }
     var secure by remember(tick) { mutableStateOf(c.has(android.Manifest.permission.WRITE_SECURE_SETTINGS)) }
     val adb = "adb shell pm grant ${c.packageName} android.permission.WRITE_SECURE_SETTINGS"
-    fun run(t: String, vararg cmd: String) { busy = true; title = t; scope.launch { val r = Shell.exec(*cmd); out = r.out.take(12_000).ifBlank { if (r.ok) "Success, no output." else "Failed (code ${r.code})." }; busy = false } }
-    if (root) Confirm("Use root?", "The app will then run system commands as root. Your root manager asks for permission separately.", "Request root", onDismiss = { root = false }) { scope.launch { if (!Shell.requestRoot()) c.toast("Root was denied or is not present") } }
-    Page("Advanced") {
-        item { NeonCard(glow = Shell.ready) { Title(s.label); Body("Everything below is optional. Root is never required.") } }
-        item { Head("Shizuku, no root") }
+    fun run(t: String, vararg cmd: String) { busy = true; title = t; scope.launch { val r = Shell.exec(*cmd); out = r.out.take(12_000).ifBlank { if (r.ok) tr(S.success_no_output) else tr(S.failed_code, r.code) }; busy = false } }
+    if (root) Confirm(tr(S.use_root), tr(S.the_app_will_then_run_system), tr(S.request_root), onDismiss = { root = false }) { scope.launch { if (!Shell.requestRoot()) c.toast(tr(S.root_was_denied_or_is_not)) } }
+    Page(tr(S.advanced)) {
+        item { NeonCard(glow = Shell.ready) { Title(s.label); Body(tr(S.everything_below_is_optional_root_is)) } }
+        item { Head(tr(S.shizuku_no_root)) }
         item {
             NeonCard {
-                KeyValue("Installed", if (s.shizukuInstalled) "Yes" else "No"); KeyValue("Active", if (s.shizukuRunning) "Yes" else "No"); KeyValue("Permission", if (s.shizukuGranted) "Granted" else "Not yet")
+                KeyValue(tr(S.installed), if (s.shizukuInstalled) tr(S.yes) else tr(S.no)); KeyValue(tr(S.active_2), if (s.shizukuRunning) tr(S.yes) else tr(S.no)); KeyValue(tr(S.permission), if (s.shizukuGranted) tr(S.granted) else tr(S.not_yet))
                 Body(when {
-                    s.shizukuGranted -> "Ready to use. After a reboot you need to start Shizuku again."
-                    s.shizukuRunning -> "Shizuku is running. Give this app permission."
-                    s.shizukuInstalled -> "Open Shizuku and choose Start via Wireless debugging."
-                    else -> "1. Install Shizuku.\n2. Turn on Developer options and Wireless debugging.\n3. Pair and start Shizuku.\n4. Come back here."
+                    s.shizukuGranted -> tr(S.ready_to_use_after_a_reboot)
+                    s.shizukuRunning -> tr(S.shizuku_is_running_give_this_app)
+                    s.shizukuInstalled -> tr(S.open_shizuku_and_choose_start_via)
+                    else -> tr(S.n_1_install_shizuku_2_turn_on)
                 }, Modifier.padding(vertical = 8.dp))
-                if (!s.shizukuGranted) NeonButton(if (s.shizukuRunning) "Request permission" else if (s.shizukuInstalled) "Open Shizuku" else "Download Shizuku", Modifier.fillMaxWidth()) {
+                if (!s.shizukuGranted) NeonButton(if (s.shizukuRunning) tr(S.request_permission) else if (s.shizukuInstalled) tr(S.open_shizuku) else tr(S.download_shizuku), Modifier.fillMaxWidth()) {
                     if (s.shizukuRunning) Shell.requestShizuku() else if (s.shizukuInstalled) AppsRepo.launch(Shell.SHIZUKU_PKG)
                     else c.openFirst(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=${Shell.SHIZUKU_PKG}")), Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://shizuku.rikka.app/download/")))
                 }
             }
         }
-        item { Head("ADB, one time") }
+        item { Head(tr(S.adb_one_time)) }
         item {
             NeonCard {
-                KeyValue("Secure settings", if (secure) "Allowed" else "Not allowed")
+                KeyValue(tr(S.secure_settings), if (secure) tr(S.allowed) else tr(S.not_allowed))
                 val dev = Settings.Global.getInt(c.contentResolver, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) == 1
-                KeyValue("Developer options", if (dev) "On" else "Off"); KeyValue("USB debugging", if (Settings.Global.getInt(c.contentResolver, Settings.Global.ADB_ENABLED, 0) == 1) "On" else "Off")
+                KeyValue(tr(S.developer_options), if (dev) tr(S.on) else tr(S.off)); KeyValue(tr(S.usb_debugging), if (Settings.Global.getInt(c.contentResolver, Settings.Global.ADB_ENABLED, 0) == 1) tr(S.on) else tr(S.off))
                 if (!secure) {
-                    Body("Grant this access with one command from a computer. It survives a reboot.", Modifier.padding(vertical = 6.dp))
+                    Body(tr(S.grant_this_access_with_one_command), Modifier.padding(vertical = 6.dp))
                     Text(adb, color = LocalAccent.current.main, style = MaterialTheme.typography.bodySmall, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
                     Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        GhostButton("Copy") { c.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("adb", adb)) }
-                        if (Shell.ready) NeonButton("Grant now") { scope.launch { val r = Shell.exec("pm", "grant", c.packageName, "android.permission.WRITE_SECURE_SETTINGS"); secure = c.has(android.Manifest.permission.WRITE_SECURE_SETTINGS); if (!secure) c.toast("Failed: ${r.out.take(120)}") } }
+                        GhostButton(tr(S.copy)) { c.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("adb", adb)) }
+                        if (Shell.ready) NeonButton(tr(S.grant_now)) { scope.launch { val r = Shell.exec("pm", "grant", c.packageName, "android.permission.WRITE_SECURE_SETTINGS"); secure = c.has(android.Manifest.permission.WRITE_SECURE_SETTINGS); if (!secure) c.toast(tr(S.failed_2, r.out.take(120))) } }
                     }
                 }
-                RowItem("Wireless debugging", "Found in Developer options, from Android 11", Icons.Rounded.Wifi) { c.openSettings(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS) }
-                if (!dev) Body("To turn on Developer options, tap Build number seven times under About phone.")
+                RowItem(tr(S.wireless_debugging), tr(S.found_in_developer_options_from_android), Icons.Rounded.Wifi) { c.openSettings(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS) }
+                if (!dev) Body(tr(S.to_turn_on_developer_options_tap))
             }
         }
-        item { Head("Root") }
-        item { NeonCard { KeyValue("su found", if (s.suFound) "Yes" else "No"); KeyValue("In use", if (s.rootGranted) "Yes" else "No"); if (s.rootGranted) GhostButton("Stop using root") { scope.launch { Shell.dropRoot() } } else if (s.suFound) GhostButton("Use root") { root = true } } }
-        item { Head("System commands") }
+        item { Head(tr(S.root)) }
+        item { NeonCard { KeyValue(tr(S.su_found), if (s.suFound) tr(S.yes) else tr(S.no)); KeyValue(tr(S.in_use), if (s.rootGranted) tr(S.yes) else tr(S.no)); if (s.rootGranted) GhostButton(tr(S.stop_using_root)) { scope.launch { Shell.dropRoot() } } else if (s.suFound) GhostButton(tr(S.use_root_2)) { root = true } } }
+        item { Head(tr(S.system_commands)) }
         item {
             NeonCard {
-                if (!Shell.ready) Body("Available once Shizuku or root is active.") else {
-                    RowItem("Heaviest processes", icon = Icons.Rounded.Memory) { run("Processes", "top", "-b", "-n", "1", "-m", "20") }
-                    RowItem("Memory overview", icon = Icons.Rounded.Storage) { run("Memory", "dumpsys", "meminfo", "-c") }
-                    RowItem("Temperatures", icon = Icons.Rounded.Thermostat) { run("Temperatures", "dumpsys", "thermalservice") }
-                    RowItem("Battery status", icon = Icons.Rounded.BatteryFull) { run("Battery", "dumpsys", "battery") }
-                    RowItem("Optimize apps in background", "Can take minutes", Icons.Rounded.RocketLaunch) { run("Optimization", "cmd", "package", "bg-dexopt-job") }
-                    RowItem("Clear caches of all apps", icon = Icons.Rounded.CleaningServices) { busy = true; title = "Caches"; scope.launch { out = Optimizer.trimCaches().detail; busy = false } }
+                if (!Shell.ready) Body(tr(S.available_once_shizuku_or_root_is)) else {
+                    RowItem(tr(S.heaviest_processes), icon = Icons.Rounded.Memory) { run(tr(S.processes), "top", "-b", "-n", "1", "-m", "20") }
+                    RowItem(tr(S.memory_overview), icon = Icons.Rounded.Storage) { run(tr(S.memory), "dumpsys", "meminfo", "-c") }
+                    RowItem(tr(S.temperatures), icon = Icons.Rounded.Thermostat) { run(tr(S.temperatures), "dumpsys", "thermalservice") }
+                    RowItem(tr(S.battery_status), icon = Icons.Rounded.BatteryFull) { run(tr(S.battery), "dumpsys", "battery") }
+                    RowItem(tr(S.optimize_apps_in_background), tr(S.can_take_minutes), Icons.Rounded.RocketLaunch) { run(tr(S.optimization), "cmd", "package", "bg-dexopt-job") }
+                    RowItem(tr(S.clear_caches_of_all_apps), icon = Icons.Rounded.CleaningServices) { busy = true; title = tr(S.caches); scope.launch { out = Optimizer.trimCaches().detail; busy = false } }
                 }
             }
         }
-        if (busy) item { Loading("Run") }
+        if (busy) item { Loading(tr(S.run)) }
         out?.let { o -> item { NeonCard { Title(title); Text(o, Modifier.padding(top = 8.dp), color = Neon.dim, style = MaterialTheme.typography.labelMedium, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace) } } }
     }
 }
 
-private val groups = listOf("Camera" to "android.permission.CAMERA", "Microphone" to "android.permission.RECORD_AUDIO", "Precise location" to "android.permission.ACCESS_FINE_LOCATION",
-    "Background location" to "android.permission.ACCESS_BACKGROUND_LOCATION", "Contacts" to "android.permission.READ_CONTACTS", "Calendar" to "android.permission.READ_CALENDAR", "Read SMS" to "android.permission.READ_SMS",
-    "Call history" to "android.permission.READ_CALL_LOG", "Phone state" to "android.permission.READ_PHONE_STATE", "Body sensors" to "android.permission.BODY_SENSORS")
+private val groups = listOf(tr(S.camera) to "android.permission.CAMERA", tr(S.microphone) to "android.permission.RECORD_AUDIO", tr(S.precise_location) to "android.permission.ACCESS_FINE_LOCATION",
+    tr(S.background_location) to "android.permission.ACCESS_BACKGROUND_LOCATION", tr(S.contacts) to "android.permission.READ_CONTACTS", tr(S.calendar) to "android.permission.READ_CALENDAR", tr(S.read_sms) to "android.permission.READ_SMS",
+    tr(S.call_history) to "android.permission.READ_CALL_LOG", tr(S.phone_state) to "android.permission.READ_PHONE_STATE", tr(S.body_sensors) to "android.permission.BODY_SENSORS")
 
 /** Known class prefixes of analytics and advertising libraries. */
-private val trackers = mapOf("com.google.android.gms.ads" to "Google Ads", "com.google.android.gms.measurement" to "Google Analytics", "com.google.firebase.analytics" to "Firebase Analytics", "com.google.firebase.crashlytics" to "Crashlytics",
-    "com.facebook.ads" to "Meta Ads", "com.facebook.appevents" to "Meta Events", "com.appsflyer" to "AppsFlyer", "com.adjust.sdk" to "Adjust", "io.branch" to "Branch", "com.applovin" to "AppLovin", "com.unity3d.ads" to "Unity Ads", "com.unity3d.services" to "Unity Ads",
+private val trackers = mapOf("com.google.android.gms.ads" to tr(S.google_ads), "com.google.android.gms.measurement" to tr(S.google_analytics), "com.google.firebase.analytics" to tr(S.firebase_analytics), "com.google.firebase.crashlytics" to "Crashlytics",
+    "com.facebook.ads" to tr(S.meta_ads), "com.facebook.appevents" to tr(S.meta_events), "com.appsflyer" to "AppsFlyer", "com.adjust.sdk" to "Adjust", "io.branch" to "Branch", "com.applovin" to "AppLovin", "com.unity3d.ads" to tr(S.unity_ads), "com.unity3d.services" to tr(S.unity_ads),
     "com.ironsource" to "ironSource", "com.vungle" to "Vungle", "com.mixpanel" to "Mixpanel", "com.amplitude" to "Amplitude", "com.bytedance.sdk" to "Pangle", "com.inmobi" to "InMobi", "com.onesignal" to "OneSignal", "com.braze" to "Braze", "com.criteo" to "Criteo", "com.mbridge" to "Mintegral")
 
 private data class Priv(val perms: Map<String, List<Pair<String, String>>>, val track: List<Triple<String, String, List<String>>>)
@@ -259,14 +260,14 @@ fun PrivacyScreen() {
                 }.filter { it.third.isNotEmpty() }.sortedByDescending { it.third.size })
         }
     }
-    Page("Privacy dashboard") {
+    Page(tr(S.privacy_dashboard)) {
         val d = data
-        if (d == null) { item { Loading("Reading permissions and trackers") }; return@Page }
-        item { Head("Who has access") }
-        item { NeonCard { d.perms.forEach { (t, l) -> RowItem(t, "${l.size} apps", Icons.Rounded.Key, if (l.isEmpty()) Neon.dim else Neon.warn) { open = if (open == t) null else t }; if (open == t) l.forEach { (p, n) -> RowItem("   $n") { nav("app/$p") } } } } }
-        item { Head("Built-in trackers") }
-        item { NeonCard { Body("Found through known components in the app. Libraries without their own component are not visible here."); if (d.track.isEmpty()) Body("Nothing found."); d.track.forEach { (p, n, t) -> RowItem(n, t.joinToString(), Icons.Rounded.TrackChanges, Neon.bad) { nav("app/$p") } } } }
-        item { NeonCard { RowItem("Android privacy settings", "Recent use of camera, microphone and location", Icons.Rounded.PrivacyTip) { c.openSettings("android.intent.action.REVIEW_PERMISSION_USAGE", Settings.ACTION_PRIVACY_SETTINGS) } } }
+        if (d == null) { item { Loading(tr(S.reading_permissions_and_trackers)) }; return@Page }
+        item { Head(tr(S.who_has_access)) }
+        item { NeonCard { d.perms.forEach { (t, l) -> RowItem(t, tr(S.apps_3, l.size), Icons.Rounded.Key, if (l.isEmpty()) Neon.dim else Neon.warn) { open = if (open == t) null else t }; if (open == t) l.forEach { (p, n) -> RowItem("   $n") { nav("app/$p") } } } } }
+        item { Head(tr(S.built_in_trackers)) }
+        item { NeonCard { Body(tr(S.found_through_known_components_in_the)); if (d.track.isEmpty()) Body(tr(S.nothing_found)); d.track.forEach { (p, n, t) -> RowItem(n, t.joinToString(), Icons.Rounded.TrackChanges, Neon.bad) { nav("app/$p") } } } }
+        item { NeonCard { RowItem(tr(S.android_privacy_settings), tr(S.recent_use_of_camera_microphone_and), Icons.Rounded.PrivacyTip) { c.openSettings("android.intent.action.REVIEW_PERMISSION_USAGE", Settings.ACTION_PRIVACY_SETTINGS) } } }
     }
 }
 
@@ -288,19 +289,19 @@ fun HardwareScreen() {
     val colors = listOf(Color.Red, Color.Green, Color.Blue, Color.White, Color.Black)
     if (color >= 0) Dialog({ color = -1 }, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         BackHandler { color = -1 }
-        Box(Modifier.fillMaxSize().background(colors[color]).clickable(onClickLabel = "Next color") { color = if (color == colors.lastIndex) -1 else color + 1 })
+        Box(Modifier.fillMaxSize().background(colors[color]).clickable(onClickLabel = tr(S.next_color)) { color = if (color == colors.lastIndex) -1 else color + 1 })
     }
-    Page("Hardware test") {
+    Page(tr(S.hardware_test)) {
         item {
             NeonCard {
-                RowItem("Dead pixels", "Five solid colors; tap for the next one", Icons.Rounded.Palette) { color = 0 }
-                RowItem("Touch and frame times", "Touch samples, fingers and frame time", Icons.Rounded.TouchApp) { nav("latency") }
-                RowItem("Speaker", "Plays a one-second tone", Icons.Rounded.VolumeUp) { runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 80).apply { startTone(ToneGenerator.TONE_DTMF_5, 1000); android.os.Handler(c.mainLooper).postDelayed({ release() }, 1200) } } }
-                RowItem("Vibration motor", "Vibrates for half a second", Icons.Rounded.Vibration) { @Suppress("DEPRECATION") c.getSystemService(Vibrator::class.java).let { if (it.hasVibrator()) it.vibrate(VibrationEffect.createOneShot(500, 200)) else c.toast("No vibration motor found") } }
+                RowItem(tr(S.dead_pixels), tr(S.five_solid_colors_tap_for_the), Icons.Rounded.Palette) { color = 0 }
+                RowItem(tr(S.touch_and_frame_times), tr(S.touch_samples_fingers_and_frame_time), Icons.Rounded.TouchApp) { nav("latency") }
+                RowItem(tr(S.speaker), tr(S.plays_a_one_second_tone), Icons.Rounded.VolumeUp) { runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 80).apply { startTone(ToneGenerator.TONE_DTMF_5, 1000); android.os.Handler(c.mainLooper).postDelayed({ release() }, 1200) } } }
+                RowItem(tr(S.vibration_motor), tr(S.vibrates_for_half_a_second), Icons.Rounded.Vibration) { @Suppress("DEPRECATION") c.getSystemService(Vibrator::class.java).let { if (it.hasVibrator()) it.vibrate(VibrationEffect.createOneShot(500, 200)) else c.toast(tr(S.no_vibration_motor_found)) } }
             }
         }
-        item { Head("Sensors, live") }
-        item { NeonCard { if (values.isEmpty()) Body("Waiting for measurements.") else values.toSortedMap().forEach { (k, v) -> KeyValue(k, v) } } }
-        item { Body("This device has ${remember { sm.getSensorList(Sensor.TYPE_ALL).size }} sensors.") }
+        item { Head(tr(S.sensors_live)) }
+        item { NeonCard { if (values.isEmpty()) Body(tr(S.waiting_for_measurements)) else values.toSortedMap().forEach { (k, v) -> KeyValue(k, v) } } }
+        item { Body(tr(S.this_device_has_sensors, remember { sm.getSensorList(Sensor.TYPE_ALL).size })) }
     }
 }

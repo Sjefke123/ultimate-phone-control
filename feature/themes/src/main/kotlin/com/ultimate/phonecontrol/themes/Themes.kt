@@ -1,5 +1,6 @@
 package com.ultimate.phonecontrol.themes
 
+import com.ultimate.phonecontrol.core.R.string as S
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -43,11 +44,11 @@ fun ThemesScreen() {
     val wall by Core.prefs.flow(Prefs.WALLPAPER).collectAsStateWithLifecycle("")
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { u ->
         if (u != null) scope.launch {
-            if (save(c, u)) { Core.prefs.set(Prefs.WALLPAPER, "${Backup.wallpaperFile.path}?${System.currentTimeMillis()}"); Core.prefs.set(Prefs.BACKGROUND, "CUSTOM") } else c.toast("This image cannot be read")
+            if (save(c, u)) { Core.prefs.set(Prefs.WALLPAPER, "${Backup.wallpaperFile.path}?${System.currentTimeMillis()}"); Core.prefs.set(Prefs.BACKGROUND, "CUSTOM") } else c.toast(tr(S.this_image_cannot_be_read))
         }
     }
-    Page("Themes") {
-        item { Head("Accent color") }
+    Page(tr(S.themes)) {
+        item { Head(tr(S.accent_color)) }
         item {
             NeonCard {
                 Accent.entries.forEach { x ->
@@ -55,8 +56,8 @@ fun ThemesScreen() {
                 }
             }
         }
-        item { NeonCard { Toggle("Animated background", "Turning it off saves battery. Stops automatically in battery saver.", motion) { scope.launch { Core.prefs.set(Prefs.MOTION, it) } } } }
-        item { Head("Background") }
+        item { NeonCard { Toggle(tr(S.animated_background), tr(S.turning_it_off_saves_battery_stops), motion) { scope.launch { Core.prefs.set(Prefs.MOTION, it) } } } }
+        item { Head(tr(S.background)) }
         items(Backdrop.entries.chunked(2)) { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 row.forEach { b ->
@@ -64,7 +65,7 @@ fun ThemesScreen() {
                     Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).border(if (on) 2.dp else 1.dp, if (on) LocalAccent.current.main else Neon.line, RoundedCornerShape(18.dp)).background(Color.Black)
                         .clickable(role = Role.RadioButton) { if (b == Backdrop.CUSTOM) pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) else scope.launch { Core.prefs.set(Prefs.BACKGROUND, b.name) } }) {
                         Box(Modifier.fillMaxWidth().height(130.dp)) { AnimatedBackdrop(b, false, wall) }
-                        Text(b.title + if (on) " (active)" else "", Modifier.padding(12.dp), color = Neon.text, style = MaterialTheme.typography.bodyMedium)
+                        Text(b.title + if (on) tr(S.active_4) else "", Modifier.padding(12.dp), color = Neon.text, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
                 if (row.size == 1) Spacer(Modifier.weight(1f))

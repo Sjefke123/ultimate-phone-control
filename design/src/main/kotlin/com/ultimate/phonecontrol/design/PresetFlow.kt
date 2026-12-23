@@ -1,5 +1,7 @@
 package com.ultimate.phonecontrol.design
 
+import com.ultimate.phonecontrol.core.R.string as S
+import com.ultimate.phonecontrol.core.tr
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -50,34 +52,34 @@ fun rememberPresetApply(onDone: () -> Unit = {}): (Preset) -> Unit {
         val go = l?.count { it.status == Status.DONE } ?: 0
         AlertDialog({ if (!busy) ask = null }, containerColor = Color(0xFF0A100E), title = { Text(p.name, color = Neon.text) },
             text = {
-                if (l == null || busy) Loading(if (busy) "Applying" else "Checking your current settings")
+                if (l == null || busy) Loading(if (busy) tr(S.applying) else tr(S.checking_your_current_settings))
                 else LazyColumn(Modifier.heightIn(max = 460.dp)) {
-                    if (p.cost.isNotEmpty()) item { Body("What you give up: ${p.cost}", Modifier.padding(bottom = 6.dp), Neon.warn) }
-                    if (go > 0) { item { Title("Will change ($go)") }; items(l.filter { it.status == Status.DONE }) { RowItem(it.knob.label, it.note, Icons.Rounded.Tune) } }
+                    if (p.cost.isNotEmpty()) item { Body(tr(S.what_you_give_up, p.cost), Modifier.padding(bottom = 6.dp), Neon.warn) }
+                    if (go > 0) { item { Title(tr(S.will_change, go)) }; items(l.filter { it.status == Status.DONE }) { RowItem(it.knob.label, it.note, Icons.Rounded.Tune) } }
                     val same = l.filter { it.status == Status.ALREADY }
-                    if (same.isNotEmpty()) item { Title("Already right (${same.size})", Modifier.padding(top = 8.dp)); Body(same.joinToString { it.knob.label }) }
+                    if (same.isNotEmpty()) item { Title(tr(S.already_right, same.size), Modifier.padding(top = 8.dp)); Body(same.joinToString { it.knob.label }) }
                     val lock = l.filter { it.status == Status.NEEDS_ACCESS }
-                    if (lock.isNotEmpty()) { item { Title("Skipped, needs permission (${lock.size})", Modifier.padding(top = 8.dp)) }
+                    if (lock.isNotEmpty()) { item { Title(tr(S.skipped_needs_permission, lock.size), Modifier.padding(top = 8.dp)) }
                         items(lock.groupBy { it.note }.toList()) { (why, k) -> RowItem(why, k.joinToString { it.knob.label }, Icons.Rounded.Lock, Neon.warn) { ask = null; nav("permissions") } } }
                     val no = l.filter { it.status == Status.UNSUPPORTED }
-                    if (no.isNotEmpty()) { item { Title("Not on this device (${no.size})", Modifier.padding(top = 8.dp)) }; items(no) { RowItem(it.knob.label, it.note, Icons.Rounded.Block, Neon.dim) } }
+                    if (no.isNotEmpty()) { item { Title(tr(S.not_on_this_device, no.size), Modifier.padding(top = 8.dp)) }; items(no) { RowItem(it.knob.label, it.note, Icons.Rounded.Block, Neon.dim) } }
                 }
             },
-            confirmButton = { TextButton({ run(p.name) { PresetEngine.apply(p) } }, enabled = l != null && !busy && l.any { it.status == Status.DONE || it.status == Status.ALREADY }) { Text(if (go == 0) "Mark as active" else "Apply $go changes") } },
-            dismissButton = { TextButton({ ask = null }, enabled = !busy) { Text("Cancel", color = Neon.dim) } })
+            confirmButton = { TextButton({ run(p.name) { PresetEngine.apply(p) } }, enabled = l != null && !busy && l.any { it.status == Status.DONE || it.status == Status.ALREADY }) { Text(if (go == 0) tr(S.mark_as_active) else tr(S.apply_changes, go)) } },
+            dismissButton = { TextButton({ ask = null }, enabled = !busy) { Text(tr(S.cancel), color = Neon.dim) } })
     }
     result?.let { (name, r) ->
         AlertDialog({ if (!busy) result = null }, containerColor = Color(0xFF0A100E), title = { Text(name, color = Neon.text) },
             text = {
-                if (busy) Loading("Restoring") else LazyColumn(Modifier.heightIn(max = 460.dp)) {
-                    item { Body("${r.count { it.status == Status.DONE || it.status == Status.ALREADY }} of ${r.size} settings are now set.") }
+                if (busy) Loading(tr(S.restoring)) else LazyColumn(Modifier.heightIn(max = 460.dp)) {
+                    item { Body(tr(S.of_settings_are_now_set, r.count { it.status == Status.DONE || it.status == Status.ALREADY }, r.size)) }
                     items(r.sortedBy { it.status == Status.ALREADY }) { OutcomeRow(it) }
                 }
             },
-            confirmButton = { TextButton({ result = null }, enabled = !busy) { Text("Keep", color = accent) } },
-            dismissButton = { if (name != RESTORED) Row { TextButton({ run(RESTORED) { PresetEngine.restore() } }, enabled = !busy) { Text("Undo everything", color = Neon.bad) } } })
+            confirmButton = { TextButton({ result = null }, enabled = !busy) { Text(tr(S.keep), color = accent) } },
+            dismissButton = { if (name != RESTORED) Row { TextButton({ run(RESTORED) { PresetEngine.restore() } }, enabled = !busy) { Text(tr(S.undo_everything), color = Neon.bad) } } })
     }
     return { ask = it }
 }
 
-private val RESTORED get() = "Restored"
+private val RESTORED get() = tr(S.restored)

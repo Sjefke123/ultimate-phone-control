@@ -1,5 +1,6 @@
 package com.ultimate.phonecontrol.dashboard
 
+import com.ultimate.phonecontrol.core.R.string as S
 import android.os.Build
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -22,39 +23,39 @@ fun HomeScreen(hero: @Composable () -> Unit) {
     val name by produceState<String?>(null, active) { value = if (active.isEmpty()) null else PresetEngine.find(active)?.name }
     val nav = LocalNav.current
     val a = LocalAccent.current
-    Page("Ultimate Phone Control", back = false) {
+    Page(tr(S.ultimate_phone_control), back = false) {
         item { hero() }
         if (RedMagic.detected) item {
-            NeonCard(glow = true, onClick = { nav("redmagic") }) { RowItem(RedMagic.name, "144 Hz, fan and dedicated presets", Icons.Rounded.SportsEsports, Color(0xFFFF4D5E)) }
+            NeonCard(glow = true, onClick = { nav("redmagic") }) { RowItem(RedMagic.name, tr(S.n_144_hz_fan_and_dedicated_presets), Icons.Rounded.SportsEsports, Color(0xFFFF4D5E)) }
         }
-        item { NeonCard(onClick = { nav("presets") }) { RowItem(name?.let { "Active: $it" } ?: "Profiles", "Ultimate Battery Saver, Balanced, Gaming and more", Icons.Rounded.Tune) } }
+        item { NeonCard(onClick = { nav("presets") }) { RowItem(name?.let { tr(S.active, it) } ?: tr(S.profiles), tr(S.ultimate_battery_saver_balanced_gaming_and), Icons.Rounded.Tune) } }
         val s = snap
-        if (s == null) item { Loading("Reading live data") } else {
+        if (s == null) item { Loading(tr(S.reading_live_data)) } else {
             item {
                 NeonCard {
                     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-                        Gauge(s.battery.level, if (s.battery.charging) "Charging" else "Battery", size = 78.dp, color = if (s.battery.level <= 20) Neon.bad else a.main)
+                        Gauge(s.battery.level, if (s.battery.charging) tr(S.charging) else tr(S.battery), size = 78.dp, color = if (s.battery.level <= 20) Neon.bad else a.main)
                         Gauge(s.ramUsedPct, "RAM", size = 78.dp, color = a.second)
-                        Gauge(s.diskUsedPct, "Storage", size = 78.dp, color = a.third)
+                        Gauge(s.diskUsedPct, tr(S.storage), size = 78.dp, color = a.third)
                         Gauge(s.cpuLoad, "CPU", size = 78.dp, color = Neon.warn)
                     }
-                    if (s.cpuLoad == null && !shell.rootGranted && !shell.shizukuGranted) Body("On Android, CPU load can only be read through Shizuku or root.", Modifier.padding(top = 8.dp))
+                    if (s.cpuLoad == null && !shell.rootGranted && !shell.shizukuGranted) Body(tr(S.on_android_cpu_load_can_only), Modifier.padding(top = 8.dp))
                 }
             }
             item {
                 NeonCard {
-                    KeyValue("Battery temperature", "${s.battery.tempC} °C")
-                    KeyValue("Free memory", "${s.ramAvail.asBytes()} of ${s.ramTotal.asBytes()}")
-                    KeyValue("Free storage", "${s.diskFree.asBytes()} of ${s.diskTotal.asBytes()}")
-                    KeyValue("Processor", "${DeviceInfo.soc}, ${s.coreMhz.size} cores")
-                    s.coreMhz.maxOrNull()?.takeIf { it > 0 }?.let { KeyValue("Fastest core now", "$it MHz") }
-                    KeyValue("Display", "%.0f Hz".format(s.refreshHz))
-                    KeyValue("Network", s.network + if (s.online) "" else ", no internet")
-                    KeyValue("Thermal status", DeviceInfo.thermalLabel(s.thermal))
-                    KeyValue("Up since", s.uptimeMs.asDuration())
-                    KeyValue("Device", "${Build.MANUFACTURER} ${Build.MODEL}")
-                    KeyValue("Android", "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
-                    KeyValue("Mode", shell.label)
+                    KeyValue(tr(S.battery_temperature), "${s.battery.tempC} °C")
+                    KeyValue(tr(S.free_memory), tr(S.of, s.ramAvail.asBytes(), s.ramTotal.asBytes()))
+                    KeyValue(tr(S.free_storage), tr(S.of, s.diskFree.asBytes(), s.diskTotal.asBytes()))
+                    KeyValue(tr(S.processor), tr(S.cores, DeviceInfo.soc, s.coreMhz.size))
+                    s.coreMhz.maxOrNull()?.takeIf { it > 0 }?.let { KeyValue(tr(S.fastest_core_now), tr(S.mhz, it)) }
+                    KeyValue(tr(S.display), tr(S.hz_3, s.refreshHz))
+                    KeyValue(tr(S.network), s.network + if (s.online) "" else tr(S.no_internet))
+                    KeyValue(tr(S.thermal_status), DeviceInfo.thermalLabel(s.thermal))
+                    KeyValue(tr(S.up_since), s.uptimeMs.asDuration())
+                    KeyValue(tr(S.device), "${Build.MANUFACTURER} ${Build.MODEL}")
+                    KeyValue("Android", tr(S.api, Build.VERSION.RELEASE, Build.VERSION.SDK_INT))
+                    KeyValue(tr(S.mode), shell.label)
                 }
             }
         }
@@ -68,42 +69,42 @@ fun MoreScreen() {
     val nav = LocalNav.current
     val groups = remember {
         listOf(
-            "Performance and power" to listOfNotNull(
-                Link("redmagic", "REDMAGIC", "144 Hz, fan and device data", Icons.Rounded.SportsEsports).takeIf { RedMagic.detected },
-                Link("presets", "Presets", "All modes and custom presets", Icons.Rounded.Tune),
-                Link("performance", "Performance", "RAM, CPU, GPU and startup apps", Icons.Rounded.Speed),
-                Link("battery", "Battery Lab", "Drain, charging and temperature", Icons.Rounded.BatteryChargingFull),
-                Link("savings", "Savings test", "Measure what a profile really saves", Icons.Rounded.Science),
-                Link("drain", "Battery use per app", "Find and restrict the biggest users", Icons.Rounded.BarChart),
-                Link("benchmark", "Benchmark", "Measure CPU, memory and storage", Icons.Rounded.Timer),
+            tr(S.performance_and_power) to listOfNotNull(
+                Link("redmagic", "REDMAGIC", tr(S.n_144_hz_fan_and_device_data), Icons.Rounded.SportsEsports).takeIf { RedMagic.detected },
+                Link("presets", tr(S.presets), tr(S.all_modes_and_custom_presets), Icons.Rounded.Tune),
+                Link("performance", tr(S.performance), tr(S.ram_cpu_gpu_and_startup_apps), Icons.Rounded.Speed),
+                Link("battery", tr(S.battery_lab), tr(S.drain_charging_and_temperature), Icons.Rounded.BatteryChargingFull),
+                Link("savings", tr(S.savings_test), tr(S.measure_what_a_profile_really_saves), Icons.Rounded.Science),
+                Link("drain", tr(S.battery_use_per_app), tr(S.find_and_restrict_the_biggest_users), Icons.Rounded.BarChart),
+                Link("benchmark", tr(S.benchmark), tr(S.measure_cpu_memory_and_storage), Icons.Rounded.Timer),
             ),
-            "System" to listOf(
-                Link("settings", "Settings center", "All Android settings in one place", Icons.Rounded.Settings),
-                Link("automation", "Automation", "Rules, schedules and alerts", Icons.Rounded.AutoMode),
-                Link("advanced", "Advanced", "Shizuku, ADB and root", Icons.Rounded.Terminal),
-                Link("permissions", "Access for this app", "What the app may do and why", Icons.Rounded.Key),
-                Link("backup", "Backup and restore", "Export, import and restore", Icons.Rounded.SettingsBackupRestore),
-                Link("themes", "Themes", "Colors and animated backgrounds", Icons.Rounded.Palette),
+            tr(S.system) to listOf(
+                Link("settings", tr(S.settings_center), tr(S.all_android_settings_in_one_place), Icons.Rounded.Settings),
+                Link("automation", tr(S.automation), tr(S.rules_schedules_and_alerts), Icons.Rounded.AutoMode),
+                Link("advanced", tr(S.advanced), tr(S.shizuku_adb_and_root), Icons.Rounded.Terminal),
+                Link("permissions", tr(S.access_for_this_app), tr(S.what_the_app_may_do_and), Icons.Rounded.Key),
+                Link("backup", tr(S.backup_and_restore), tr(S.export_import_and_restore), Icons.Rounded.SettingsBackupRestore),
+                Link("themes", tr(S.themes), tr(S.colors_and_animated_backgrounds), Icons.Rounded.Palette),
             ),
-            "Checks" to listOf(
-                Link("history", "Changes", "Old and new value, revert one by one", Icons.Rounded.History),
-                Link("reports", "Reports", "Earlier optimizations", Icons.Rounded.Assessment),
-                Link("cleanups", "Cleanup reports", "Exactly what was deleted", Icons.Rounded.CleaningServices),
-                Link("diagnostics", "Diagnostics", "Device data and automatic checks", Icons.Rounded.MonitorHeart),
-                Link("hardware", "Hardware test", "Display, touch, sound and sensors", Icons.Rounded.Smartphone),
-                Link("privacy", "Privacy dashboard", "Permissions and trackers per app", Icons.Rounded.PrivacyTip),
+            tr(S.checks) to listOf(
+                Link("history", tr(S.changes), tr(S.old_and_new_value_revert_one), Icons.Rounded.History),
+                Link("reports", tr(S.reports), tr(S.earlier_optimizations), Icons.Rounded.Assessment),
+                Link("cleanups", tr(S.cleanup_reports), tr(S.exactly_what_was_deleted), Icons.Rounded.CleaningServices),
+                Link("diagnostics", tr(S.diagnostics), tr(S.device_data_and_automatic_checks), Icons.Rounded.MonitorHeart),
+                Link("hardware", tr(S.hardware_test), tr(S.display_touch_sound_and_sensors), Icons.Rounded.Smartphone),
+                Link("privacy", tr(S.privacy_dashboard), tr(S.permissions_and_trackers_per_app), Icons.Rounded.PrivacyTip),
             ),
-            "Tools" to listOf(
-                Link("network", "Network", "Speed test, Wi-Fi analysis and DNS", Icons.Rounded.Wifi),
-                Link("files", "File manager", "Browse, copy and share", Icons.Rounded.Folder),
-                Link("screenshots", "Screenshots", "View and clean up by month", Icons.Rounded.Photo),
-                Link("clipboard", "Clipboard", "Save and restore texts", Icons.Rounded.ContentPaste),
-                Link("qr", "QR codes", "Scan and create", Icons.Rounded.QrCodeScanner),
-                Link("quick", "Quick actions", "Flashlight, screen recording and shortcuts", Icons.Rounded.FlashOn),
+            tr(S.tools) to listOf(
+                Link("network", tr(S.network), tr(S.speed_test_wi_fi_analysis_and), Icons.Rounded.Wifi),
+                Link("files", tr(S.file_manager), tr(S.browse_copy_and_share), Icons.Rounded.Folder),
+                Link("screenshots", tr(S.screenshots), tr(S.view_and_clean_up_by_month), Icons.Rounded.Photo),
+                Link("clipboard", tr(S.clipboard), tr(S.save_and_restore_texts), Icons.Rounded.ContentPaste),
+                Link("qr", tr(S.qr_codes), tr(S.scan_and_create), Icons.Rounded.QrCodeScanner),
+                Link("quick", tr(S.quick_actions), tr(S.flashlight_screen_recording_and_shortcuts), Icons.Rounded.FlashOn),
             ),
         )
     }
-    Page("All", back = false) {
+    Page(tr(S.all), back = false) {
         groups.forEach { (t, links) ->
             item { Head(t) }
             item { NeonCard { links.forEach { l -> RowItem(l.title, l.sub, l.icon) { nav(l.route) } } } }

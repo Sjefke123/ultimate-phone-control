@@ -1,5 +1,6 @@
 package com.ultimate.phonecontrol.tools
 
+import com.ultimate.phonecontrol.core.R.string as S
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -75,28 +76,28 @@ fun ClipboardScreen() {
     val scope = Core.actions
     var text by remember { mutableStateOf("") }
     fun save(t: String) { if (t.isNotBlank() && clips.none { it.text == t }) scope.launch { Core.db.dao().put(Clip(text = t.take(20_000), time = System.currentTimeMillis())) } }
-    Page("Clipboard") {
+    Page(tr(S.clipboard)) {
         item {
             NeonCard {
-                Body("Android only lets apps read the clipboard while they are open. So save what you want to keep yourself. Texts stay on this device.")
-                NeonButton("Save clipboard now", Modifier.fillMaxWidth().padding(vertical = 10.dp), icon = Icons.Rounded.ContentPaste) {
+                Body(tr(S.android_only_lets_apps_read_the))
+                NeonButton(tr(S.save_clipboard_now), Modifier.fillMaxWidth().padding(vertical = 10.dp), icon = Icons.Rounded.ContentPaste) {
                     val d = cm.primaryClip
                     val secret = Build.VERSION.SDK_INT >= 33 && d?.description?.extras?.getBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE) == true
-                    if (secret) c.toast("This is marked as sensitive and is not saved") else { val t = d?.getItemAt(0)?.coerceToText(c)?.toString().orEmpty(); if (t.isBlank()) c.toast("The clipboard is empty") else save(t) }
+                    if (secret) c.toast(tr(S.this_is_marked_as_sensitive_and)) else { val t = d?.getItemAt(0)?.coerceToText(c)?.toString().orEmpty(); if (t.isBlank()) c.toast(tr(S.the_clipboard_is_empty)) else save(t) }
                 }
-                OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text("New note") })
-                GhostButton("Save note", Modifier.fillMaxWidth().padding(top = 8.dp), text.isNotBlank()) { save(text); text = "" }
+                OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text(tr(S.new_note)) })
+                GhostButton(tr(S.save_note), Modifier.fillMaxWidth().padding(top = 8.dp), text.isNotBlank()) { save(text); text = "" }
             }
         }
-        if (clips.isEmpty()) item { NeonCard { Body("Nothing saved yet.") } }
+        if (clips.isEmpty()) item { NeonCard { Body(tr(S.nothing_saved_yet)) } }
         items(clips, { it.id }) { x ->
             NeonCard {
                 Text(x.text, color = Neon.text, maxLines = 6)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Body(DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(x.time)), Modifier.weight(1f))
-                    IconButton({ scope.launch { Core.db.dao().put(x.copy(pinned = !x.pinned)) } }) { Icon(Icons.Rounded.PushPin, if (x.pinned) "Unpin" else "Pin", tint = if (x.pinned) LocalAccent.current.main else Neon.dim) }
-                    IconButton({ cm.setPrimaryClip(ClipData.newPlainText("text", x.text)) }) { Icon(Icons.Rounded.ContentCopy, "Copy", tint = Neon.dim) }
-                    IconButton({ scope.launch { Core.db.dao().deleteClip(x.id) } }) { Icon(Icons.Rounded.Delete, "Delete", tint = Neon.dim) }
+                    IconButton({ scope.launch { Core.db.dao().put(x.copy(pinned = !x.pinned)) } }) { Icon(Icons.Rounded.PushPin, if (x.pinned) tr(S.unpin) else tr(S.pin), tint = if (x.pinned) LocalAccent.current.main else Neon.dim) }
+                    IconButton({ cm.setPrimaryClip(ClipData.newPlainText("text", x.text)) }) { Icon(Icons.Rounded.ContentCopy, tr(S.copy), tint = Neon.dim) }
+                    IconButton({ scope.launch { Core.db.dao().deleteClip(x.id) } }) { Icon(Icons.Rounded.Delete, tr(S.delete), tint = Neon.dim) }
                 }
             }
         }
@@ -118,12 +119,12 @@ fun QrScreen() {
     val ok = remember(tick, n) { Access.CAMERA.granted() }
     var found by remember { mutableStateOf<String?>(null) }
     var text by remember { mutableStateOf("") }
-    Page("QR codes") {
-        item { Head("Scan") }
+    Page(tr(S.qr_codes)) {
+        item { Head(tr(S.scan)) }
         item {
             NeonCard {
                 when {
-                    !ok -> { Body(Access.CAMERA.why); NeonButton("Allow camera", Modifier.padding(top = 8.dp)) { ask(Access.CAMERA) } }
+                    !ok -> { Body(Access.CAMERA.why); NeonButton(tr(S.allow_camera), Modifier.padding(top = 8.dp)) { ask(Access.CAMERA) } }
                     found == null -> Scanner { found = it }
                     else -> {
                         val f = found!!
@@ -131,16 +132,16 @@ fun QrScreen() {
                         // Only open web addresses, and only after the full address is visible.
                         val web = f.startsWith("https://", true) || f.startsWith("http://", true)
                         Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (web) NeonButton("Open") { if (!c.openFirst(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(f)))) c.toast("No browser found") }
-                            GhostButton("Copy") { c.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("qr", f)) }
-                            GhostButton("Again") { found = null }
+                            if (web) NeonButton(tr(S.open)) { if (!c.openFirst(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(f)))) c.toast(tr(S.no_browser_found)) }
+                            GhostButton(tr(S.copy)) { c.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("qr", f)) }
+                            GhostButton(tr(S.again)) { found = null }
                         }
                     }
                 }
             }
         }
-        item { Head("Create") }
-        item { NeonCard { OutlinedTextField(text, { text = it.take(1000) }, Modifier.fillMaxWidth(), label = { Text("Text or web address") }); val img = remember(text) { if (text.isBlank()) null else qr(text) }; img?.let { Image(it, "QR code of the entered text", Modifier.fillMaxWidth().padding(top = 12.dp).aspectRatio(1f).clip(RoundedCornerShape(12.dp))) } } }
+        item { Head(tr(S.create)) }
+        item { NeonCard { OutlinedTextField(text, { text = it.take(1000) }, Modifier.fillMaxWidth(), label = { Text(tr(S.text_or_web_address)) }); val img = remember(text) { if (text.isBlank()) null else qr(text) }; img?.let { Image(it, tr(S.qr_code_of_the_entered_text), Modifier.fillMaxWidth().padding(top = 12.dp).aspectRatio(1f).clip(RoundedCornerShape(12.dp))) } } }
     }
 }
 
@@ -173,7 +174,7 @@ private fun Scanner(onFound: (String) -> Unit) {
         }, ContextCompat.getMainExecutor(c))
         onDispose { disposed = true; if (fut.isDone) runCatching { fut.get().unbindAll() }; pool.shutdown() }
     }
-    if (err) Body("The camera is not available.") else AndroidView({ view }, Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(16.dp)))
+    if (err) Body(tr(S.the_camera_is_not_available)) else AndroidView({ view }, Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(16.dp)))
 }
 
 object Torch {
@@ -199,7 +200,7 @@ class RecorderService : Service() {
         val data: Intent? = @Suppress("DEPRECATION") i?.getParcelableExtra("data")
         if (data == null || rec != null) { if (rec == null) stopSelf(); return START_NOT_STICKY }
         val stop = android.app.PendingIntent.getService(this, 3, Intent(this, RecorderService::class.java).setAction("stop"), android.app.PendingIntent.FLAG_IMMUTABLE)
-        ServiceCompat.startForeground(this, 2, NotificationCompat.Builder(this, Notify.SERVICE).setSmallIcon(com.ultimate.phonecontrol.core.R.drawable.ic_stat).setContentTitle("Screen recording in progress").setOngoing(true).setContentIntent(Notify.open(this, "quick")).addAction(0, "Stop", stop).build(),
+        ServiceCompat.startForeground(this, 2, NotificationCompat.Builder(this, Notify.SERVICE).setSmallIcon(com.ultimate.phonecontrol.core.R.drawable.ic_stat).setContentTitle(tr(S.screen_recording_in_progress)).setOngoing(true).setContentIntent(Notify.open(this, "quick")).addAction(0, tr(S.stop_2), stop).build(),
             if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION else 0)
         try {
             val m = resources.displayMetrics
@@ -217,7 +218,7 @@ class RecorderService : Service() {
             proj = p
             disp = p.createVirtualDisplay("recording", w, h, m.densityDpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, r.surface, null, null)
             r.start(); running.value = true; error.value = null
-        } catch (e: Exception) { error.value = "Recording does not work on this device: ${e.message}"; stopSelf() }
+        } catch (e: Exception) { error.value = tr(S.recording_does_not_work_on_this, e.message); stopSelf() }
         return START_NOT_STICKY
     }
 
@@ -241,29 +242,29 @@ fun QuickScreen() {
     val start = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         if (r.resultCode == Activity.RESULT_OK && r.data != null) ContextCompat.startForegroundService(c, Intent(c, RecorderService::class.java).putExtra("data", r.data))
     }
-    Page("Quick actions") {
-        item { NeonCard { Toggle("Flashlight", "", torch) { if (!Torch.toggle(c)) c.toast("This device has no usable flashlight") } } }
+    Page(tr(S.quick_actions)) {
+        item { NeonCard { Toggle(tr(S.flashlight), "", torch) { if (!Torch.toggle(c)) c.toast(tr(S.this_device_has_no_usable_flashlight)) } } }
         item {
             NeonCard(glow = recording) {
-                Title("Screen recording")
-                Body("Records the screen without sound. Android asks for permission every time.", Modifier.padding(vertical = 8.dp))
+                Title(tr(S.screen_recording))
+                Body(tr(S.records_the_screen_without_sound_android), Modifier.padding(vertical = 8.dp))
                 err?.let { Body(it, color = Neon.bad) }
-                NeonButton(if (recording) "Stop recording" else "Start recording", Modifier.fillMaxWidth(), icon = if (recording) Icons.Rounded.Stop else Icons.Rounded.FiberManualRecord) {
+                NeonButton(if (recording) tr(S.stop_recording) else tr(S.start_recording), Modifier.fillMaxWidth(), icon = if (recording) Icons.Rounded.Stop else Icons.Rounded.FiberManualRecord) {
                     if (recording) c.stopService(Intent(c, RecorderService::class.java)) else start.launch(c.getSystemService(MediaProjectionManager::class.java).createScreenCaptureIntent())
                 }
-                last?.let { f -> RowItem("Latest recording", f.length().asBytes(), Icons.Rounded.Movie) { c.view(f) }; GhostButton("Share or save", Modifier.fillMaxWidth()) { c.view(f, true) } }
+                last?.let { f -> RowItem(tr(S.latest_recording), f.length().asBytes(), Icons.Rounded.Movie) { c.view(f) }; GhostButton(tr(S.share_or_save), Modifier.fillMaxWidth()) { c.view(f, true) } }
             }
         }
-        item { Head("Shortcuts") }
+        item { Head(tr(S.shortcuts)) }
         item {
             NeonCard {
-                RowItem("Notification history", icon = Icons.Rounded.History) { c.openSettings("android.settings.NOTIFICATION_HISTORY", "android.settings.NOTIFICATION_SETTINGS") }
-                RowItem("App pinning", "Security settings", Icons.Rounded.Lock) { c.openSettings(Settings.ACTION_SECURITY_SETTINGS) }
-                if (Build.VERSION.SDK_INT >= 29) RowItem("Volume panel", icon = Icons.Rounded.VolumeUp) { c.openFirst(Intent(Settings.Panel.ACTION_VOLUME)) }
-                if (Build.VERSION.SDK_INT >= 29) RowItem("Internet panel", icon = Icons.Rounded.Wifi) { c.openFirst(Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY)) }
-                RowItem("Camera", icon = Icons.Rounded.PhotoCamera) { c.openFirst(Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)) }
+                RowItem(tr(S.notification_history), icon = Icons.Rounded.History) { c.openSettings("android.settings.NOTIFICATION_HISTORY", "android.settings.NOTIFICATION_SETTINGS") }
+                RowItem(tr(S.app_pinning), tr(S.security_settings), Icons.Rounded.Lock) { c.openSettings(Settings.ACTION_SECURITY_SETTINGS) }
+                if (Build.VERSION.SDK_INT >= 29) RowItem(tr(S.volume_panel), icon = Icons.Rounded.VolumeUp) { c.openFirst(Intent(Settings.Panel.ACTION_VOLUME)) }
+                if (Build.VERSION.SDK_INT >= 29) RowItem(tr(S.internet_panel), icon = Icons.Rounded.Wifi) { c.openFirst(Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY)) }
+                RowItem(tr(S.camera), icon = Icons.Rounded.PhotoCamera) { c.openFirst(Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)) }
             }
         }
-        item { NeonCard { Body("In Android's quick settings you can add tiles for Optimize, Gaming and Flashlight. The widget is under Widgets on your home screen.") } }
+        item { NeonCard { Body(tr(S.in_androids_quick_settings_you_can)) } }
     }
 }

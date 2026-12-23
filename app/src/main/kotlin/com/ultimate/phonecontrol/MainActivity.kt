@@ -1,5 +1,7 @@
 package com.ultimate.phonecontrol
 
+import com.ultimate.phonecontrol.core.R.string as S
+import com.ultimate.phonecontrol.core.tr
 import android.app.Application
 import android.content.Context
 import android.content.Intent
@@ -83,7 +85,7 @@ class App : Application() {
         val old = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
             crash.edit().putInt("n", crash.getInt("n", 0) + 1).commit()
-            runCatching { Errors.log("Crash", e) }
+            runCatching { Errors.log(tr(S.crash), e) }
             old?.uncaughtException(t, e)
         }
         Core.init(this)
@@ -93,7 +95,7 @@ class App : Application() {
     }
 }
 
-/** The animated background rests when nobody touches the display. */
+/** All decorative motion rests when nobody touches the display. */
 private const val IDLE_MS = 15_000L
 
 class MainActivity : ComponentActivity() {
@@ -118,8 +120,9 @@ class MainActivity : ComponentActivity() {
                 var touched by remember { mutableIntStateOf(0) }
                 val idle by produceState(false, touched, go) { value = false; delay(IDLE_MS); value = true }
                 Box(Modifier.fillMaxSize().pointerInput(Unit) { awaitPointerEventScope { while (true) { awaitPointerEvent(PointerEventPass.Initial); if (idle || touched == 0) touched++ } } }) {
-                    AnimatedBackdrop(if (safe) Backdrop.MINIMAL else Backdrop.entries.find { it.name == bg } ?: Backdrop.AMOLED, motion && !saver && !safe && !idle, wall)
-                    Root(go) { route.value = null }
+                    val moving = motion && !saver && !safe && !idle
+                    AnimatedBackdrop(if (safe) Backdrop.MINIMAL else Backdrop.entries.find { it.name == bg } ?: Backdrop.AMOLED, moving, wall)
+                    CompositionLocalProvider(LocalMotion provides moving) { Root(go) { route.value = null } }
                 }
             }
         }
@@ -128,8 +131,8 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); route.value = i.getStringExtra("route") }
 }
 
-private val tabs = listOf(Triple("home", "Home", Icons.Rounded.Home), Triple("cleaner", "Cleaner", Icons.Rounded.CleaningServices), Triple("apps", "Apps", Icons.Rounded.Apps),
-    Triple("gaming", "Gaming", Icons.Rounded.SportsEsports), Triple("more", "All", Icons.Rounded.GridView))
+private val tabs = listOf(Triple("home", tr(S.home), Icons.Rounded.Home), Triple("cleaner", tr(S.cleaner), Icons.Rounded.CleaningServices), Triple("apps", tr(S.apps), Icons.Rounded.Apps),
+    Triple("gaming", tr(S.gaming), Icons.Rounded.SportsEsports), Triple("more", tr(S.all), Icons.Rounded.GridView))
 private val routes = tabs.map { it.first }.toSet() + setOf("result", "reports", "presets", "performance", "redmagic", "benchmark", "latency", "battery", "savings", "drain", "cleanups", "settings", "automation", "history", "advanced",
     "permissions", "backup", "themes", "diagnostics", "hardware", "privacy", "network", "files", "screenshots", "clipboard", "qr", "quick")
 

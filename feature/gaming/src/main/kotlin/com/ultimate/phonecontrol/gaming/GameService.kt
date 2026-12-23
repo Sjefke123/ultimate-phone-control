@@ -1,5 +1,6 @@
 package com.ultimate.phonecontrol.gaming
 
+import com.ultimate.phonecontrol.core.R.string as S
 import android.app.Notification
 import android.app.PendingIntent
 import android.app.Service
@@ -56,7 +57,7 @@ class GameService : Service() {
         /** After a restart or update: only if the user turned detection on and usage access still exists. */
         suspend fun resume(c: Context) {
             if (!watching.value && Core.prefs.get(Prefs.GAME_WATCH) && Access.USAGE.granted())
-                runCatching { watch(c) }.onFailure { Errors.log("Game detection", it) }
+                runCatching { watch(c) }.onFailure { Errors.log(tr(S.game_detection), it) }
         }
         fun stop(c: Context) { c.stopService(Intent(c, GameService::class.java)) }
     }
@@ -79,7 +80,7 @@ class GameService : Service() {
 
     override fun onStartCommand(i: Intent?, flags: Int, startId: Int): Int {
         if (i?.action == STOP) { Core.scope.launch { Core.prefs.set(Prefs.GAME_WATCH, false) }; stopSelf(); return START_NOT_STICKY }
-        ServiceCompat.startForeground(this, 1, note("Gaming Hub is active"),
+        ServiceCompat.startForeground(this, 1, note(tr(S.gaming_hub_is_active)),
             if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0)
         i?.getStringExtra("pkg")?.let { requested = it }
         if (i?.getBooleanExtra("watch", false) == true) { watch = true; watching.value = true }
@@ -89,8 +90,8 @@ class GameService : Service() {
 
     private fun note(text: String): Notification {
         val stop = PendingIntent.getService(this, 2, Intent(this, GameService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE)
-        return NotificationCompat.Builder(this, Notify.SERVICE).setSmallIcon(com.ultimate.phonecontrol.core.R.drawable.ic_stat).setContentTitle("Gaming Hub")
-            .setContentText(text).setOngoing(true).setContentIntent(Notify.open(this, "gaming")).addAction(0, "Stop", stop).build()
+        return NotificationCompat.Builder(this, Notify.SERVICE).setSmallIcon(com.ultimate.phonecontrol.core.R.drawable.ic_stat).setContentTitle(tr(S.gaming_hub))
+            .setContentText(text).setOngoing(true).setContentIntent(Notify.open(this, "gaming")).addAction(0, tr(S.stop_2), stop).build()
     }
 
     private val screenOn = MutableStateFlow(true)
@@ -164,7 +165,7 @@ class GameService : Service() {
         // Saved as a layer: also restored after a crash, a killed service or a reboot.
         val p = if (e.presetId.isEmpty()) null else PresetEngine.find(e.presetId)
         if (p != null) PresetEngine.push(PresetEngine.GAME + pkg, p, extra)
-        else if (extra.isNotEmpty()) PresetEngine.push(PresetEngine.GAME + pkg, "", "Game profile", extra)
+        else if (extra.isNotEmpty()) PresetEngine.push(PresetEngine.GAME + pkg, "", tr(S.game_profile), extra)
         live.value = LiveSession(pkg, System.currentTimeMillis())
         if (e.overlay && Access.OVERLAY.granted()) withContext(Dispatchers.Main) { showOverlay() }
     }
@@ -187,8 +188,8 @@ class GameService : Service() {
         val now = s.copy(fps = st, tempC = b.tempC, ramPct = ram, level = b.level, pingMs = net)
         live.value = now
         if (overlay != null) withContext(Dispatchers.Main) {
-            overlay?.text = listOfNotNull(st?.let { "${it.fps} fps · %.1f ms".format(it.avgMs) }, "%.1f °C · %d%%".format(now.tempC, now.level),
-                "RAM ${now.ramPct}%" + (net?.let { " · %.0f ms net".format(it) } ?: "")).joinToString("\n")
+            overlay?.text = listOfNotNull(st?.let { tr(S.fps_ms, it.avgMs, it.fps) }, "%.1f °C · %d%%".format(now.tempC, now.level),
+                tr(S.ram, now.ramPct) + (net?.let { tr(S.ms_net, it) } ?: "")).joinToString("\n")
         }
     }
 
@@ -214,7 +215,7 @@ class GameService : Service() {
         val wm = getSystemService(WindowManager::class.java)
         val dp = resources.displayMetrics.density
         val v = TextView(this).apply {
-            setTextColor(Color.rgb(0, 255, 136)); textSize = 12f; typeface = Typeface.MONOSPACE; text = "Measuring"
+            setTextColor(Color.rgb(0, 255, 136)); textSize = 12f; typeface = Typeface.MONOSPACE; text = tr(S.measuring)
             setPadding((10 * dp).toInt(), (6 * dp).toInt(), (10 * dp).toInt(), (6 * dp).toInt())
             background = GradientDrawable().apply { setColor(Color.argb(185, 0, 0, 0)); cornerRadius = 12 * dp; setStroke(dp.toInt(), Color.argb(110, 0, 255, 136)) }
         }

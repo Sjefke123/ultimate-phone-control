@@ -1,12 +1,7 @@
 package com.ultimate.phonecontrol.optimizer
 
+import com.ultimate.phonecontrol.core.R.string as S
 import android.content.Intent
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -44,7 +39,7 @@ object OptimizeRunner {
     val state = MutableStateFlow(RunState())
     fun start() {
         if (state.value.running) return
-        state.value = RunState(running = true, step = "Start")
+        state.value = RunState(running = true, step = tr(S.start))
         Core.scope.launch {
             try {
                 Optimizer.run().collect { e ->
@@ -53,7 +48,7 @@ object OptimizeRunner {
                         is OptEvent.Done -> RunState(report = e.report, scan = e.scan)
                     }
                 }
-            } catch (e: Exception) { state.value = RunState(error = e.message ?: "Unknown error") }
+            } catch (e: Exception) { state.value = RunState(error = e.message ?: tr(S.unknown_error)) }
         }
     }
 }
@@ -67,11 +62,12 @@ fun OptimizeHero() {
     var ask by remember { mutableStateOf(false) }
     if (ask) ConsentDialog({ ask = false }) { OptimizeRunner.start() }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        val tr = rememberInfiniteTransition(label = "hero")
-        val spin by tr.animateFloat(0f, 360f, infiniteRepeatable(tween(if (st.running) 1600 else 9000, easing = LinearEasing)), label = "spin")
-        val pulse by tr.animateFloat(.5f, 1f, infiniteRepeatable(tween(1800), RepeatMode.Reverse), label = "pulse")
+        val clock = motionClock(st.running || LocalMotion.current)
         Box(Modifier.size(232.dp).clip(CircleShape).clickable(enabled = !st.running, role = Role.Button) { if (consent) OptimizeRunner.start() else ask = true }, Alignment.Center) {
             Canvas(Modifier.fillMaxSize().padding(14.dp)) {
+                val time = clock.floatValue
+                val spin = time * (if (st.running) 225f else 40f) % 360f
+                val pulse = .75f - .25f * kotlin.math.cos(time * 1.75f)
                 drawCircle(Brush.radialGradient(listOf(a.main.copy(alpha = .30f * pulse), Color.Transparent)))
                 val sweep = Brush.sweepGradient(listOf(a.main, a.second, a.third, a.main))
                 val w = 5.dp.toPx()
@@ -89,24 +85,24 @@ fun OptimizeHero() {
                     Text(st.step, color = Neon.dim, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
                 } else {
                     Icon(Icons.Rounded.Bolt, null, Modifier.size(34.dp), a.main)
-                    Text("OPTIMIZE EVERYTHING", color = Neon.text, fontSize = 19.sp, lineHeight = 23.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
+                    Text(tr(S.optimize_everything), color = Neon.text, fontSize = 19.sp, lineHeight = 23.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
                 }
             }
         }
-        st.error?.let { Body("Analysis stopped: $it", color = Neon.bad) }
+        st.error?.let { Body(tr(S.analysis_stopped, it), color = Neon.bad) }
         st.report?.let { r ->
             NeonCard(glow = true, onClick = { nav("result") }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Gauge(r.scoreAfter, "Score", size = 74.dp, center = "${r.scoreAfter}")
+                    Gauge(r.scoreAfter, tr(S.score_2), size = 74.dp, center = "${r.scoreAfter}")
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
-                        Title("${r.actions.count { it.status == Status.DONE }} actions completed")
-                        Body("${r.findings.size} findings. Tap for the report.")
+                        Title(tr(S.actions_completed, r.actions.count { it.status == Status.DONE }))
+                        Body(tr(S.findings_tap_for_the_report, r.findings.size))
                     }
                 }
             }
         }
-        TextButton({ ask = true }) { Text("Choose what the button may do") }
+        TextButton({ ask = true }) { Text(tr(S.choose_what_the_button_may_do)) }
     }
 }
 
@@ -116,14 +112,14 @@ private fun ConsentDialog(onDismiss: () -> Unit, onStart: () -> Unit) {
     val stored by Core.prefs.flow(Prefs.ACTIONS).collectAsStateWithLifecycle(null)
     val current = stored ?: return
     var pick by remember { mutableStateOf(current) }
-    Confirm("What may one click do?", "The app remembers this. Settings changes can be reverted under Presets.", "Save and start", onDismiss = onDismiss, extra = {
+    Confirm(tr(S.what_may_one_click_do), tr(S.the_app_remembers_this_settings_changes), tr(S.save_and_start), onDismiss = onDismiss, extra = {
         OneClick.entries.forEach { o ->
             Row(Modifier.fillMaxWidth().clickable(role = Role.Checkbox) { pick = if (o.name in pick) pick - o.name else pick + o.name }.padding(vertical = 8.dp)) {
                 Checkbox(o.name in pick, null)
                 Spacer(Modifier.width(10.dp))
                 Column {
                     Text(o.title, color = Neon.text)
-                    Text(o.desc + if (o.access?.granted() == false) " Still needed: ${o.access!!.title}." else "", color = Neon.dim, style = MaterialTheme.typography.bodySmall)
+                    Text(o.desc + if (o.access?.granted() == false) tr(S.still_needed, o.access!!.title) else "", color = Neon.dim, style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
@@ -134,8 +130,8 @@ private fun ConsentDialog(onDismiss: () -> Unit, onStart: () -> Unit) {
 fun ResultScreen() {
     val st by OptimizeRunner.state.collectAsStateWithLifecycle()
     val r = st.report
-    Page("Result") {
-        if (r == null) item { NeonCard { Body("No analysis in this session yet. Earlier reports are under Reports.") } }
+    Page(tr(S.result)) {
+        if (r == null) item { NeonCard { Body(tr(S.no_analysis_in_this_session_yet)) } }
         else reportItems(r)
     }
 }
@@ -144,18 +140,18 @@ private fun androidx.compose.foundation.lazy.LazyListScope.reportItems(r: Report
     item {
         NeonCard(glow = true) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly) {
-                Gauge(r.scoreBefore, "Before", center = "${r.scoreBefore}", color = LocalAccent.current.second)
-                Gauge(r.scoreAfter, "After", center = "${r.scoreAfter}")
+                Gauge(r.scoreBefore, tr(S.before), center = "${r.scoreBefore}", color = LocalAccent.current.second)
+                Gauge(r.scoreAfter, tr(S.after), center = "${r.scoreAfter}")
             }
-            KeyValue("Free storage", "${r.freeBefore.asBytes()} → ${r.freeAfter.asBytes()}")
-            KeyValue("Available RAM", "${r.ramBefore.asBytes()} → ${r.ramAfter.asBytes()}")
-            Body("RAM fluctuates on its own; the app claims no gain there.")
+            KeyValue(tr(S.free_storage), "${r.freeBefore.asBytes()} → ${r.freeAfter.asBytes()}")
+            KeyValue(tr(S.available_ram), "${r.ramBefore.asBytes()} → ${r.ramAfter.asBytes()}")
+            Body(tr(S.ram_fluctuates_on_its_own_the))
         }
     }
-    item { Head("Completed actions") }
-    item { NeonCard { if (r.actions.isEmpty()) Body("You chose no actions.") else r.actions.forEach { OutcomeRow(it) } } }
+    item { Head(tr(S.completed_actions)) }
+    item { NeonCard { if (r.actions.isEmpty()) Body(tr(S.you_chose_no_actions)) else r.actions.forEach { OutcomeRow(it) } } }
     if (r.findings.isNotEmpty()) {
-        item { Head("Suggestions") }
+        item { Head(tr(S.suggestions)) }
         item {
             val nav = LocalNav.current
             NeonCard {
@@ -168,8 +164,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.reportItems(r: Report
     }
     item {
         val c = LocalContext.current
-        GhostButton("Share report", Modifier.fillMaxWidth()) {
-            c.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, r.toText()), "Share report"))
+        GhostButton(tr(S.share_report), Modifier.fillMaxWidth()) {
+            c.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, r.toText()), tr(S.share_report)))
         }
     }
 }
@@ -180,21 +176,21 @@ fun ReportsScreen() {
     val scope = Core.actions
     var open by remember { mutableStateOf<Report?>(null) }
     var clear by remember { mutableStateOf(false) }
-    if (clear) Confirm("Clear all reports?", "This cannot be undone.", "Clear", true, { clear = false }) { scope.launch { Core.db.dao().clearReports() } }
+    if (clear) Confirm(tr(S.clear_all_reports), tr(S.this_cannot_be_undone), tr(S.clear), true, { clear = false }) { scope.launch { Core.db.dao().clearReports() } }
     val shown = open
     androidx.activity.compose.BackHandler(shown != null) { open = null }
     val back = LocalBack.current
     CompositionLocalProvider(LocalBack provides { if (open != null) open = null else back() }) {
-        Page(if (shown == null) "Reports" else "Report", actions = {
-            if (shown == null && rows.isNotEmpty()) IconButton({ clear = true }) { Icon(Icons.Rounded.Delete, "Clear all", tint = Neon.dim) }
+        Page(if (shown == null) tr(S.reports) else tr(S.report), actions = {
+            if (shown == null && rows.isNotEmpty()) IconButton({ clear = true }) { Icon(Icons.Rounded.Delete, tr(S.clear_all), tint = Neon.dim) }
         }) {
             if (shown != null) reportItems(shown)
-            else if (rows.isEmpty()) item { NeonCard { Body("No reports yet. Press the big button on Home.") } }
+            else if (rows.isEmpty()) item { NeonCard { Body(tr(S.no_reports_yet_press_the_big)) } }
             else items(rows, { it.id }) { row ->
                 val r = remember(row.id) { runCatching { Report.fromJson(row.json) }.getOrNull() }
                 if (r != null) NeonCard(onClick = { open = r }) {
                     Title(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(row.time)))
-                    Body("Score ${r.scoreBefore} → ${r.scoreAfter}, ${r.actions.count { it.status == Status.DONE }} actions, ${r.findings.size} findings")
+                    Body(tr(S.score_actions_findings, r.scoreBefore, r.scoreAfter, r.actions.count { it.status == Status.DONE }, r.findings.size))
                 }
             }
         }

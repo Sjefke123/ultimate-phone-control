@@ -1,5 +1,6 @@
 package com.ultimate.phonecontrol.core
 
+import com.ultimate.phonecontrol.core.R.string as S
 import android.content.Intent
 import android.os.Build
 
@@ -18,27 +19,27 @@ data class DeviceProfile(
 object DeviceProfiles {
     val all = listOf(
         DeviceProfile("redmagic", "REDMAGIC", listOf("cn.nubia.gamelauncher", "cn.nubia.gamecenter", "cn.nubia.gameassist"), emptyList(), emptyList(), listOf(
-            "Flip the red Game Space switch for the fan, shoulder triggers and performance mode per game.",
-            "Choose the highest performance mode in Game Space itself: regular apps may not change it.",
-            "Use bypass charging during long gaming sessions if your device offers it; it keeps the battery cooler.",
-            "Set this app to Unrestricted under Battery, otherwise REDMAGIC OS stops automations.")),
-        DeviceProfile("samsung", "Samsung Galaxy", listOf("com.samsung.android.game.gamehome", "com.samsung.android.game.gametools"),
+            tr(S.flip_the_red_game_space_switch),
+            tr(S.choose_the_highest_performance_mode_in),
+            tr(S.use_bypass_charging_during_long_gaming),
+            tr(S.set_this_app_to_unrestricted_under))),
+        DeviceProfile("samsung", tr(S.samsung_galaxy), listOf("com.samsung.android.game.gamehome", "com.samsung.android.game.gametools"),
             listOf("com.samsung.android.lool" to "com.samsung.android.sm.battery.ui.BatteryActivity"), listOf("secure" to "refresh_rate_mode"), listOf(
-            "Game Booster controls performance per game through the icon in the navigation bar.",
-            "Remove this app from Sleeping apps, otherwise automations do not run.")),
-        DeviceProfile("pixel", "Google Pixel", emptyList(), emptyList(), emptyList(), listOf(
-            "Smooth display under Display decides whether 90 or 120 Hz is used.", "Game Dashboard is under Notifications > Do Not Disturb > Schedules > Gaming.")),
+            tr(S.game_booster_controls_performance_per_game),
+            tr(S.remove_this_app_from_sleeping_apps))),
+        DeviceProfile("pixel", tr(S.google_pixel), emptyList(), emptyList(), emptyList(), listOf(
+            tr(S.smooth_display_under_display_decides_whether), tr(S.game_dashboard_is_under_notifications_do))),
         DeviceProfile("poco", "POCO", listOf("com.miui.securitycenter"), listOf("com.miui.securitycenter" to "com.miui.permcenter.autostart.AutoStartManagementActivity"),
-            listOf("system" to "user_refresh_rate"), listOf("Turn on Autostart for this app.", "Game Turbo is in the Security app.")),
-        DeviceProfile("xiaomi", "Xiaomi / Redmi", listOf("com.miui.securitycenter"), listOf("com.miui.securitycenter" to "com.miui.permcenter.autostart.AutoStartManagementActivity"),
-            listOf("system" to "user_refresh_rate"), listOf("Turn on Autostart for this app.", "Game Turbo is in the Security app.",
-                "Without USB debugging (Security settings), HyperOS blocks changes through Shizuku.")),
-        DeviceProfile("oneplus", "OnePlus / OPPO / realme", listOf("com.oneplus.gamespace", "com.oplus.games", "com.coloros.gamespaceui"), emptyList(),
-            listOf("global" to "oneplus_screen_refresh_rate"), listOf("Allow background activity for this app under Battery usage.", "Turn on Disable permission monitoring in Developer options if Shizuku is blocked.")),
-        DeviceProfile("rog", "ASUS ROG", listOf("com.asus.gamecenter"), listOf("com.asus.mobilemanager" to "com.asus.mobilemanager.autostart.AutoStartActivity"), emptyList(),
-            listOf("Armoury Crate controls X Mode, AirTriggers and the fan.", "Turn this app on under Auto-start.")),
-        DeviceProfile("motorola", "Motorola", listOf("com.motorola.gamemode"), emptyList(), emptyList(), listOf("Gametime is in the Moto app under Play.")),
-        DeviceProfile("generic", "Android", emptyList(), emptyList(), emptyList(), listOf("There is no separate profile for this brand; the app only uses standard Android features.")),
+            listOf("system" to "user_refresh_rate"), listOf(tr(S.turn_on_autostart_for_this_app), tr(S.game_turbo_is_in_the_security))),
+        DeviceProfile("xiaomi", tr(S.xiaomi_redmi), listOf("com.miui.securitycenter"), listOf("com.miui.securitycenter" to "com.miui.permcenter.autostart.AutoStartManagementActivity"),
+            listOf("system" to "user_refresh_rate"), listOf(tr(S.turn_on_autostart_for_this_app), tr(S.game_turbo_is_in_the_security),
+                tr(S.without_usb_debugging_security_settings_hyperos))),
+        DeviceProfile("oneplus", tr(S.oneplus_oppo_realme), listOf("com.oneplus.gamespace", "com.oplus.games", "com.coloros.gamespaceui"), emptyList(),
+            listOf("global" to "oneplus_screen_refresh_rate"), listOf(tr(S.allow_background_activity_for_this_app), tr(S.turn_on_disable_permission_monitoring_in))),
+        DeviceProfile("rog", tr(S.asus_rog), listOf("com.asus.gamecenter"), listOf("com.asus.mobilemanager" to "com.asus.mobilemanager.autostart.AutoStartActivity"), emptyList(),
+            listOf(tr(S.armoury_crate_controls_x_mode_airtriggers), tr(S.turn_this_app_on_under_auto))),
+        DeviceProfile("motorola", "Motorola", listOf("com.motorola.gamemode"), emptyList(), emptyList(), listOf(tr(S.gametime_is_in_the_moto_app))),
+        DeviceProfile("generic", "Android", emptyList(), emptyList(), emptyList(), listOf(tr(S.there_is_no_separate_profile_for))),
     )
 
     internal fun match(manufacturer: String, brand: String, model: String): DeviceProfile {

@@ -1,5 +1,6 @@
 package com.ultimate.phonecontrol.performance
 
+import com.ultimate.phonecontrol.core.R.string as S
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -42,32 +43,32 @@ fun PresetsScreen(start: PresetGroup? = null) {
     edit?.let { p -> Editor(p, { edit = null }) }
     results?.let { (name, r) ->
         AlertDialog({ results = null }, containerColor = androidx.compose.ui.graphics.Color(0xFF0A100E), title = { Text(name, color = Neon.text) },
-            text = { LazyOutcomes(r) }, confirmButton = { TextButton({ results = null }) { Text("Close") } })
+            text = { LazyOutcomes(r) }, confirmButton = { TextButton({ results = null }) { Text(tr(S.close)) } })
     }
-    Page("Presets", actions = { IconButton({ edit = Preset("c_" + UUID.randomUUID(), "", "", PresetGroup.CUSTOM, emptyMap()) }) { Icon(Icons.Rounded.Add, "New preset", tint = a.main) } }) {
+    Page(tr(S.presets), actions = { IconButton({ edit = Preset("c_" + UUID.randomUUID(), "", "", PresetGroup.CUSTOM, emptyMap()) }) { Icon(Icons.Rounded.Add, tr(S.new_preset), tint = a.main) } }) {
         item { Chips(groups, tab, { it.title }) { tab = it } }
         if (changed.isNotEmpty()) item {
             NeonCard(glow = true) {
-                Title("Revert changes")
-                Body("${changed.size} settings can go back to their old value.", Modifier.padding(vertical = 6.dp))
-                GhostButton("Restore", enabled = busy == null) { busy = "restore"; scope.launch { results = "Restored" to PresetEngine.restore(); busy = null } }
+                Title(tr(S.revert_changes))
+                Body(tr(S.settings_can_go_back_to_their, changed.size), Modifier.padding(vertical = 6.dp))
+                GhostButton(tr(S.restore), enabled = busy == null) { busy = "restore"; scope.launch { results = tr(S.restored) to PresetEngine.restore(); busy = null } }
             }
         }
         val list = when (tab) {
             PresetGroup.PROFILE -> Presets.profiles; PresetGroup.REDMAGIC -> Presets.redmagic; PresetGroup.PERFORMANCE -> Presets.performance
             PresetGroup.BATTERY -> Presets.battery; PresetGroup.DAILY -> Presets.daily; PresetGroup.CUSTOM -> customs
         }
-        if (list.isEmpty()) item { NeonCard { Body("No custom presets yet. Create one with the plus sign, or copy an existing one.") } }
+        if (list.isEmpty()) item { NeonCard { Body(tr(S.no_custom_presets_yet_create_one)) } }
         items(list, { it.id }) { p ->
             NeonCard(glow = active == p.id) {
-                RowItem(p.name + if (active == p.id) " (active)" else "", p.desc, iconFor(p), trailing = {
-                    IconButton({ edit = if (p.group == PresetGroup.CUSTOM) p else p.copy(id = "c_" + UUID.randomUUID(), name = p.name + " (copy)", group = PresetGroup.CUSTOM) }) {
-                        Icon(if (p.group == PresetGroup.CUSTOM) Icons.Rounded.Edit else Icons.Rounded.ContentCopy, "Edit ${p.name}", tint = Neon.dim)
+                RowItem(p.name + if (active == p.id) tr(S.active_4) else "", p.desc, iconFor(p), trailing = {
+                    IconButton({ edit = if (p.group == PresetGroup.CUSTOM) p else p.copy(id = "c_" + UUID.randomUUID(), name = p.name + tr(S.copy_2), group = PresetGroup.CUSTOM) }) {
+                        Icon(if (p.group == PresetGroup.CUSTOM) Icons.Rounded.Edit else Icons.Rounded.ContentCopy, tr(S.edit, p.name), tint = Neon.dim)
                     }
                 })
                 if (p.cost.isNotEmpty()) Body(p.cost, Modifier.padding(top = 4.dp), Neon.warn)
                 Text(p.relevant().entries.joinToString(" · ") { "${it.key.label} ${it.key.format(it.value).lowercase()}" }, Modifier.padding(vertical = 8.dp), color = Neon.dim, style = MaterialTheme.typography.bodySmall)
-                NeonButton(if (active == p.id) "Check again" else "Apply", Modifier.fillMaxWidth(), busy == null) { apply(p) }
+                NeonButton(if (active == p.id) tr(S.check_again) else tr(S.apply), Modifier.fillMaxWidth(), busy == null) { apply(p) }
             }
         }
     }
@@ -75,7 +76,7 @@ fun PresetsScreen(start: PresetGroup? = null) {
 
 @Composable
 private fun LazyOutcomes(r: List<Outcome>) = androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 460.dp)) {
-    item { Body("${r.count { it.status == Status.DONE || it.status == Status.ALREADY }} of ${r.size} settings are now set.") }
+    item { Body(tr(S.of_settings_are_now_set, r.count { it.status == Status.DONE || it.status == Status.ALREADY }, r.size)) }
     items(r) { OutcomeRow(it) }
 }
 
@@ -84,20 +85,20 @@ private fun Editor(p: Preset, close: () -> Unit) {
     val scope = Core.actions
     var name by remember { mutableStateOf(p.name) }
     val v = remember { mutableStateMapOf<Knob, Int>().apply { putAll(p.values) } }
-    AlertDialog(close, containerColor = androidx.compose.ui.graphics.Color(0xFF0A100E), title = { Text("Custom preset", color = Neon.text) }, text = {
+    AlertDialog(close, containerColor = androidx.compose.ui.graphics.Color(0xFF0A100E), title = { Text(tr(S.custom_preset), color = Neon.text) }, text = {
         androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 480.dp)) {
-            item { OutlinedTextField(name, { name = it.take(60) }, Modifier.fillMaxWidth(), label = { Text("Name") }, singleLine = true) }
+            item { OutlinedTextField(name, { name = it.take(60) }, Modifier.fillMaxWidth(), label = { Text(tr(S.name)) }, singleLine = true) }
             items(Knob.entries.filter { SystemControl.unsupported(it) == null }) { k ->
                 Column(Modifier.padding(top = 12.dp)) {
                     Text(k.label, color = Neon.text)
-                    Chips(listOf<Int?>(null) + k.range, v[k], { it?.let(k::format) ?: "Do not change" }) { if (it == null) v.remove(k) else v[k] = it }
+                    Chips(listOf<Int?>(null) + k.range, v[k], { it?.let(k::format) ?: tr(S.do_not_change) }) { if (it == null) v.remove(k) else v[k] = it }
                 }
             }
         }
     }, confirmButton = {
         TextButton({ scope.launch { val n = p.copy(name = name.trim(), values = Knob.entries.filter { it in v }.associateWith { v[it]!! }); Core.db.dao().put(CustomPreset(n.id, n.toJson().toString())); close() } },
-            enabled = name.isNotBlank() && v.isNotEmpty()) { Text("Save") }
+            enabled = name.isNotBlank() && v.isNotEmpty()) { Text(tr(S.save)) }
     }, dismissButton = {
-        Row { TextButton({ scope.launch { Core.db.dao().deletePreset(p.id); close() } }) { Text("Delete", color = Neon.bad) }; TextButton(close) { Text("Cancel") } }
+        Row { TextButton({ scope.launch { Core.db.dao().deletePreset(p.id); close() } }) { Text(tr(S.delete), color = Neon.bad) }; TextButton(close) { Text(tr(S.cancel)) } }
     })
 }

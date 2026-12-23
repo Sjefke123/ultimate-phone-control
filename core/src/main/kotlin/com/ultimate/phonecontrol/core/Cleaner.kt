@@ -1,5 +1,6 @@
 package com.ultimate.phonecontrol.core
 
+import com.ultimate.phonecontrol.core.R.string as S
 import android.media.MediaScannerConnection
 import android.os.Environment
 import kotlinx.coroutines.Dispatchers
@@ -12,18 +13,22 @@ import java.io.File
 import java.nio.file.Files
 import java.security.MessageDigest
 
-enum class FileKind(val title: String) { IMAGES("Images"), VIDEO("Video"), AUDIO("Audio"), DOCUMENTS("Documents"), APK("APK files"), ARCHIVES("Archives"), OTHER("Other") }
+enum class FileKind(@param:androidx.annotation.StringRes val titleId: Int) { IMAGES(S.images), VIDEO(S.video), AUDIO(S.audio), DOCUMENTS(S.documents), APK(S.apk_files), ARCHIVES(S.archives), OTHER(S.other);
+    val title get() = tr(titleId)
+}
 
 /** safe = may be preselected. Personal files never are. */
-enum class Junk(val title: String, val hint: String, val safe: Boolean) {
-    TEMP("Temporary files", "Aborted downloads and .tmp files older than 7 days", true),
-    CACHE("Cache files", "Files in cache folders on shared storage", true),
-    EMPTY("Empty folders", "Folders without content", true),
-    APK("APK files", "Installation files", false),
-    DUPLICATE("Duplicates", "Exactly the same content (SHA-256); the oldest copy is not listed", false),
-    LARGE("Large files", "Larger than the chosen limit", false),
-    OLD_DOWNLOAD("Old downloads", "Older than 90 days in the Download folder", false),
-    OLD_MEDIA("Old media", "Photos, videos and audio not modified for a year", false),
+enum class Junk(@param:androidx.annotation.StringRes val titleId: Int, @param:androidx.annotation.StringRes val hintId: Int, val safe: Boolean) {
+    TEMP(S.temporary_files, S.aborted_downloads_and_tmp_files_older, true),
+    CACHE(S.cache_files, S.files_in_cache_folders_on_shared, true),
+    EMPTY(S.empty_folders, S.folders_without_content, true),
+    APK(S.apk_files, S.installation_files, false),
+    DUPLICATE(S.duplicates, S.exactly_the_same_content_sha_256, false),
+    LARGE(S.large_files, S.larger_than_the_chosen_limit, false),
+    OLD_DOWNLOAD(S.old_downloads, S.older_than_90_days_in_the, false),
+    OLD_MEDIA(S.old_media, S.photos_videos_and_audio_not_modified, false),;
+    val title get() = tr(titleId)
+    val hint get() = tr(hintId)
 }
 
 data class JunkItem(val file: File, val size: Long, val modified: Long, val dir: Boolean = false, val note: String = "")
@@ -110,7 +115,7 @@ class Cleaner(private val root: File = Environment.getExternalStorageDirectory()
             group.groupBy { hash(it.file, 64 * 1024) }.filter { it.key != null && it.value.size > 1 }.values.forEach { maybe ->
                 maybe.groupBy { hash(it.file, Long.MAX_VALUE) }.filter { it.key != null && it.value.size > 1 }.values.forEach { same ->
                     val keep = same.minBy { it.modified }
-                    found[Junk.DUPLICATE]!! += same.filter { it !== keep }.map { it.copy(note = "Same as ${keep.file.path}") }
+                    found[Junk.DUPLICATE]!! += same.filter { it !== keep }.map { it.copy(note = tr(S.same_as, keep.file.path)) }
                 }
             }
         }

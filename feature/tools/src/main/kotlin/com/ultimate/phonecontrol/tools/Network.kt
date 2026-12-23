@@ -1,5 +1,6 @@
 package com.ultimate.phonecontrol.tools
 
+import com.ultimate.phonecontrol.core.R.string as S
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -54,7 +55,7 @@ private object Net {
         val b0 = total.get(); val t0 = System.nanoTime()
         while (ts.any { it.isAlive }) { Thread.sleep(250); onMbps((total.get() - b0) * 8000f / (System.nanoTime() - t0)) }
         val r = (total.get() - b0) * 8000f / (System.nanoTime() - t0)
-        if (total.get() == 0L) throw errors.get() ?: java.io.IOException("No data received")
+        if (total.get() == 0L) throw errors.get() ?: java.io.IOException(tr(S.no_data_received))
         return r
     }
 
@@ -107,55 +108,55 @@ fun NetworkScreen() {
         err = null; speed = null
         scope.launch {
             try {
-                state = "Measuring latency"
+                state = tr(S.measuring_latency)
                 val p = withContext(Dispatchers.IO) { NetProbe.stats(List(10) { NetProbe.rtt() }) }
-                val d = withContext(Dispatchers.IO) { Net.download { m -> state = "Downloading: %.0f Mbit/s".format(m) } }
-                state = "Uploading"
+                val d = withContext(Dispatchers.IO) { Net.download { m -> state = tr(S.downloading_mbit_s, m) } }
+                state = tr(S.uploading)
                 speed = Speed(d, withContext(Dispatchers.IO) { Net.upload() }, p)
-            } catch (e: java.io.IOException) { err = "The test server is not reachable (${e.message})" } finally { state = null }
+            } catch (e: java.io.IOException) { err = tr(S.the_test_server_is_not_reachable, e.message) } finally { state = null }
         }
     }
-    if (warn) Confirm("Use mobile data?", "A test can use hundreds of MB on a fast network.", "Test anyway", onDismiss = { warn = false }) { test() }
-    Page("Network") {
+    if (warn) Confirm(tr(S.use_mobile_data), tr(S.a_test_can_use_hundreds_of), tr(S.test_anyway), onDismiss = { warn = false }) { test() }
+    Page(tr(S.network)) {
         item {
             NeonCard {
-                Title("Speed test")
-                speed?.let { KeyValue("Download", "%.1f Mbit/s".format(it.down)); KeyValue("Upload", "%.1f Mbit/s".format(it.up)); it.ping?.let { p -> KeyValue("Latency", "%.0f ms, jitter %.1f ms".format(p.avgMs, p.jitterMs)) } }
+                Title(tr(S.speed_test))
+                speed?.let { KeyValue(tr(S.download), tr(S.mbit_s, it.down)); KeyValue(tr(S.upload), tr(S.mbit_s, it.up)); it.ping?.let { p -> KeyValue(tr(S.latency), tr(S.ms_jitter_ms, p.avgMs, p.jitterMs)) } }
                 err?.let { Body(it, color = Neon.bad) }
-                Body("Sends and receives random data through speed.cloudflare.com.", Modifier.padding(vertical = 6.dp))
-                NeonButton(state ?: "Start test", Modifier.fillMaxWidth(), state == null, Icons.Rounded.Speed) { if (cm.isActiveNetworkMetered) warn = true else test() }
+                Body(tr(S.sends_and_receives_random_data_through), Modifier.padding(vertical = 6.dp))
+                NeonButton(state ?: tr(S.start_test), Modifier.fillMaxWidth(), state == null, Icons.Rounded.Speed) { if (cm.isActiveNetworkMetered) warn = true else test() }
             }
         }
         item {
             NeonCard {
-                Title("Connection")
-                KeyValue("Type", snap?.network ?: "Reading")
+                Title(tr(S.connection))
+                KeyValue(tr(S.type), snap?.network ?: tr(S.reading))
                 val lp = remember(snap?.network) { cm.getLinkProperties(cm.activeNetwork) }
-                KeyValue("Interface", lp?.interfaceName ?: "None"); KeyValue("IP address", lp?.linkAddresses?.joinToString("\n") { it.address.hostAddress.orEmpty() } ?: "None")
-                KeyValue("Metered connection", if (cm.isActiveNetworkMetered) "Yes" else "No")
+                KeyValue(tr(S.interface_), lp?.interfaceName ?: tr(S.none)); KeyValue(tr(S.ip_address), lp?.linkAddresses?.joinToString("\n") { it.address.hostAddress.orEmpty() } ?: tr(S.none))
+                KeyValue(tr(S.metered_connection), if (cm.isActiveNetworkMetered) tr(S.yes) else tr(S.no))
             }
         }
         item {
             NeonCard {
                 Title("DNS")
-                KeyValue("Servers", remember(snap?.network) { NetProbe.dnsServers() }.joinToString("\n").ifEmpty { "Unknown" })
+                KeyValue(tr(S.servers), remember(snap?.network) { NetProbe.dnsServers() }.joinToString("\n").ifEmpty { tr(S.unknown) })
                 val lp = remember(snap?.network) { cm.getLinkProperties(cm.activeNetwork) }
-                if (Build.VERSION.SDK_INT >= 28) KeyValue("Private DNS", if (lp?.isPrivateDnsActive == true) lp.privateDnsServerName ?: "Automatic" else "Off")
-                dns.forEach { (n, ms) -> KeyValue(n, ms?.let { "%.0f ms".format(it) } ?: "No response") }
-                GhostButton("Compare public DNS servers", Modifier.fillMaxWidth()) {
+                if (Build.VERSION.SDK_INT >= 28) KeyValue(tr(S.private_dns), if (lp?.isPrivateDnsActive == true) lp.privateDnsServerName ?: tr(S.automatic) else tr(S.off))
+                dns.forEach { (n, ms) -> KeyValue(n, ms?.let { tr(S.ms_2, it) } ?: tr(S.no_response)) }
+                GhostButton(tr(S.compare_public_dns_servers), Modifier.fillMaxWidth()) {
                     scope.launch { dns = withContext(Dispatchers.IO) { listOf("Cloudflare" to "1.1.1.1", "Google" to "8.8.8.8", "Quad9" to "9.9.9.9", "AdGuard" to "94.140.14.14").map { (n, ip) -> n to List(4) { Net.dns(ip) }.filterNotNull().minOrNull() }.sortedBy { it.second ?: Float.MAX_VALUE } } }
                 }
             }
         }
-        item { Head("Wi-Fi analysis") }
+        item { Head(tr(S.wi_fi_analysis)) }
         item { AccessCard(Access.LOCATION, resume) }
         item { WifiCard(tick + resume) { tick++ } }
-        item { NeonCard { RowItem("Wi-Fi settings", icon = Icons.Rounded.Wifi) { c.openSettings(Settings.ACTION_WIFI_SETTINGS) }; RowItem("Data usage per app", icon = Icons.Rounded.DataUsage) { c.openSettings(Settings.ACTION_DATA_USAGE_SETTINGS) } } }
+        item { NeonCard { RowItem(tr(S.wi_fi_settings), icon = Icons.Rounded.Wifi) { c.openSettings(Settings.ACTION_WIFI_SETTINGS) }; RowItem(tr(S.data_usage_per_app), icon = Icons.Rounded.DataUsage) { c.openSettings(Settings.ACTION_DATA_USAGE_SETTINGS) } } }
     }
 }
 
 private fun ch(f: Int) = when { f == 2484 -> 14; f < 3000 -> (f - 2407) / 5; f < 5950 -> (f - 5000) / 5; else -> (f - 5950) / 5 }
-private fun band(f: Int) = when { f < 3000 -> "2.4 GHz"; f < 5950 -> "5 GHz"; else -> "6 GHz" }
+private fun band(f: Int) = when { f < 3000 -> tr(S.n_2_4_ghz); f < 5950 -> tr(S.n_5_ghz); else -> tr(S.n_6_ghz) }
 
 @Suppress("DEPRECATION", "MissingPermission")
 @Composable
@@ -166,14 +167,14 @@ private fun WifiCard(tick: Int, refresh: () -> Unit) {
     var list by remember { mutableStateOf<List<ScanResult>>(emptyList()) }
     LaunchedEffect(tick) { repeat(4) { list = runCatching { wm.scanResults }.getOrNull().orEmpty().sortedByDescending { it.level }; delay(2000) } }
     NeonCard {
-        if (info != null && info.linkSpeed > 0) { KeyValue("Connected", "${band(info.frequency)}, channel ${ch(info.frequency)}"); KeyValue("Signal", "${info.rssi} dBm"); KeyValue("Link speed", "${info.linkSpeed} Mbit/s") }
-        if (list.isEmpty()) Body("No networks found. Turn on Wi-Fi and location and grant location access.")
+        if (info != null && info.linkSpeed > 0) { KeyValue(tr(S.connected), tr(S.channel, band(info.frequency), ch(info.frequency))); KeyValue(tr(S.signal), tr(S.dbm, info.rssi)); KeyValue(tr(S.link_speed), tr(S.mbit_s_2, info.linkSpeed)) }
+        if (list.isEmpty()) Body(tr(S.no_networks_found_turn_on_wi))
         else {
             val busy = list.groupBy { band(it.frequency) to ch(it.frequency) }
             val best = listOf(1, 6, 11).minBy { x -> list.filter { it.frequency < 3000 && kotlin.math.abs(ch(it.frequency) - x) < 5 }.sumOf { (it.level + 100).coerceAtLeast(0) } }
-            Body("Quietest channel on 2.4 GHz: $best. You choose channels in your router.")
-            list.take(25).forEach { r -> RowItem(r.SSID.orEmpty().ifEmpty { "Hidden network" }, "${band(r.frequency)}, channel ${ch(r.frequency)}, ${busy[band(r.frequency) to ch(r.frequency)]?.size} on this channel", Icons.Rounded.Wifi, trailing = { Text("${r.level} dBm", color = if (r.level > -65) LocalAccent.current.main else if (r.level > -80) Neon.warn else Neon.bad) }) }
+            Body(tr(S.quietest_channel_on_2_4_ghz, best))
+            list.take(25).forEach { r -> RowItem(r.SSID.orEmpty().ifEmpty { tr(S.hidden_network) }, tr(S.channel_on_this_channel, band(r.frequency), ch(r.frequency), busy[band(r.frequency) to ch(r.frequency)]?.size), Icons.Rounded.Wifi, trailing = { Text(tr(S.dbm, r.level), color = if (r.level > -65) LocalAccent.current.main else if (r.level > -80) Neon.warn else Neon.bad) }) }
         }
-        GhostButton("Scan again", Modifier.fillMaxWidth()) { val ok = runCatching { wm.startScan() }.getOrDefault(false); if (!ok) c.toast("Android only allows a few scans every two minutes; these are the latest results"); refresh() }
+        GhostButton(tr(S.scan_again), Modifier.fillMaxWidth()) { val ok = runCatching { wm.startScan() }.getOrDefault(false); if (!ok) c.toast(tr(S.android_only_allows_a_few_scans)); refresh() }
     }
 }

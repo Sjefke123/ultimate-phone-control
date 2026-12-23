@@ -20,7 +20,7 @@
     <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
 
-    <application android:name=".App" android:allowBackup="false" android:icon="@mipmap/ic_launcher" android:label="Ultimate Phone Control"
+    <application android:name=".App" android:allowBackup="false" android:icon="@mipmap/ic_launcher" android:label="@string/app_name"
         android:requestLegacyExternalStorage="true" android:supportsRtl="true" android:theme="@style/Theme.Upc" android:enableOnBackInvokedCallback="true">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize">
             <intent-filter>
@@ -34,7 +34,7 @@
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.files" android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/files" />
         </provider>
-        <receiver android:name=".StatusWidget" android:exported="false" android:label="Phone status">
+        <receiver android:name=".StatusWidget" android:exported="false" android:label="@string/w_label">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget" />
         </receiver>
@@ -44,13 +44,13 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
-        <service android:name=".OptimizeTile" android:exported="true" android:icon="@drawable/ic_stat" android:label="Optimize" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+        <service android:name=".OptimizeTile" android:exported="true" android:icon="@drawable/ic_stat" android:label="@string/s_opt" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
         </service>
-        <service android:name=".GamingTile" android:exported="true" android:icon="@drawable/ic_game" android:label="Gaming" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+        <service android:name=".GamingTile" android:exported="true" android:icon="@drawable/ic_game" android:label="@string/t_gaming" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
         </service>
-        <service android:name=".TorchTile" android:exported="true" android:icon="@drawable/ic_torch" android:label="Flashlight" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+        <service android:name=".TorchTile" android:exported="true" android:icon="@drawable/ic_torch" android:label="@string/flashlight" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
         </service>
     </application>

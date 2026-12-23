@@ -1,5 +1,6 @@
 package com.ultimate.phonecontrol.core
 
+import com.ultimate.phonecontrol.core.R.string as S
 import android.app.usage.StorageStatsManager
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
@@ -109,17 +110,17 @@ object AppsRepo {
     fun uninstall(pkg: String) = c.openFirst(Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg")))
 
     private suspend fun shell(app: AppRow, label: String, vararg cmd: String): Outcome = when {
-        app.protectedApp -> Outcome(label, Status.UNSUPPORTED, "Essential system app: protected")
-        !Shell.ready -> Outcome(label, Status.NEEDS_ACCESS, "Requires: ${Access.SHELL.title}", Access.SHELL)
+        app.protectedApp -> Outcome(label, Status.UNSUPPORTED, tr(S.essential_system_app_protected))
+        !Shell.ready -> Outcome(label, Status.NEEDS_ACCESS, tr(S.requires, Access.SHELL.title), Access.SHELL)
         else -> Shell.exec(*cmd).let { if (it.ok) Outcome(label, Status.DONE) else Outcome(label, Status.FAILED, it.out.lineSequence().firstOrNull { l -> l.isNotBlank() }.orEmpty().take(200)) }
     }
 
     suspend fun setEnabled(app: AppRow, on: Boolean) =
-        if (on) shell(app.copy(protectedApp = false), "Enable ${app.label}", "pm", "enable", app.pkg)
-        else shell(app, "Disable ${app.label}", "pm", "disable-user", "--user", "0", app.pkg)
-    suspend fun forceStop(app: AppRow) = shell(app, "Force stop ${app.label}", "am", "force-stop", app.pkg)
+        if (on) shell(app.copy(protectedApp = false), tr(S.enable, app.label), "pm", "enable", app.pkg)
+        else shell(app, tr(S.disable, app.label), "pm", "disable-user", "--user", "0", app.pkg)
+    suspend fun forceStop(app: AppRow) = shell(app, tr(S.force_stop, app.label), "am", "force-stop", app.pkg)
     suspend fun compile(app: AppRow) =
-        shell(app.copy(protectedApp = false), "Precompile ${app.label}", "cmd", "package", "compile", "-m", "speed-profile", "-f", app.pkg)
+        shell(app.copy(protectedApp = false), tr(S.precompile, app.label), "cmd", "package", "compile", "-m", "speed-profile", "-f", app.pkg)
 
     val isAtLeastR get() = Build.VERSION.SDK_INT >= 30
 }

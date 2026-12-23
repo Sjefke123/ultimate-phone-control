@@ -1,5 +1,6 @@
 package com.ultimate.phonecontrol.core
 
+import com.ultimate.phonecontrol.core.R.string as S
 import android.Manifest
 import android.app.AppOpsManager
 import android.app.NotificationManager
@@ -14,19 +15,21 @@ import android.os.Process
 import android.provider.Settings
 
 /** All kinds of access the app can use, with an explanation and the official way to grant them. */
-enum class Access(val title: String, val why: String, val runtime: List<String> = emptyList()) {
-    WRITE_SETTINGS("Modify system settings", "Needed for brightness, screen timeout, text size and touch vibration."),
-    ALL_FILES("All files access", "Needed to scan storage for junk, duplicates and large files. Nothing is deleted without your confirmation."),
-    USAGE("Usage access", "Needed for app storage, last used, unused apps and game sessions."),
-    DND("Do Not Disturb access", "Needed to turn Do Not Disturb and silent mode on or off."),
-    OVERLAY("Display over other apps", "Needed for the gaming overlay."),
-    NOTIFICATIONS("Notifications", "Needed for reminders, storage warnings and charging alerts.",
+enum class Access(@param:androidx.annotation.StringRes val titleId: Int, @param:androidx.annotation.StringRes val whyId: Int, val runtime: List<String> = emptyList()) {
+    WRITE_SETTINGS(S.modify_system_settings, S.needed_for_brightness_screen_timeout_text),
+    ALL_FILES(S.all_files_access, S.needed_to_scan_storage_for_junk),
+    USAGE(S.usage_access, S.needed_for_app_storage_last_used),
+    DND(S.do_not_disturb_access, S.needed_to_turn_do_not_disturb),
+    OVERLAY(S.display_over_other_apps, S.needed_for_the_gaming_overlay),
+    NOTIFICATIONS(S.notifications, S.needed_for_reminders_storage_warnings_and,
         if (Build.VERSION.SDK_INT >= 33) listOf(Manifest.permission.POST_NOTIFICATIONS) else emptyList()),
-    LOCATION("Location", "Android requires location access to scan Wi-Fi networks. The app does not store your location.",
+    LOCATION(S.location, S.android_requires_location_access_to_scan,
         listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)),
-    CAMERA("Camera", "Needed for the QR scanner. Images stay on the device.", listOf(Manifest.permission.CAMERA)),
-    SECURE("Secure settings", "Needed for animation speed, battery saver and scan settings. Granted once through Shizuku, ADB or root."),
-    SHELL("Shizuku or root", "Needed for advanced actions such as refresh rate, clearing app caches and disabling apps.");
+    CAMERA(S.camera, S.needed_for_the_qr_scanner_images, listOf(Manifest.permission.CAMERA)),
+    SECURE(S.secure_settings, S.needed_for_animation_speed_battery_saver),
+    SHELL(S.shizuku_or_root, S.needed_for_advanced_actions_such_as);
+    val title get() = tr(titleId)
+    val why get() = tr(whyId)
 
     fun granted(c: Context = Core.app): Boolean = when (this) {
         WRITE_SETTINGS -> Settings.System.canWrite(c)

@@ -1,5 +1,6 @@
 package com.ultimate.phonecontrol.core
 
+import com.ultimate.phonecontrol.core.R.string as S
 import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
@@ -66,22 +67,22 @@ object DeviceInfo {
             voltageMv = i.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0),
             currentMa = ma, charging = charging, full = status == BatteryManager.BATTERY_STATUS_FULL,
             plug = when (i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)) {
-                BatteryManager.BATTERY_PLUGGED_AC -> "Mains charger"
+                BatteryManager.BATTERY_PLUGGED_AC -> tr(S.mains_charger)
                 BatteryManager.BATTERY_PLUGGED_USB -> "USB"
-                BatteryManager.BATTERY_PLUGGED_WIRELESS -> "Wireless"
-                BatteryManager.BATTERY_PLUGGED_DOCK -> "Dock"
-                else -> "Not connected"
+                BatteryManager.BATTERY_PLUGGED_WIRELESS -> tr(S.wireless)
+                BatteryManager.BATTERY_PLUGGED_DOCK -> tr(S.dock)
+                else -> tr(S.not_connected)
             },
             health = when (i.getIntExtra(BatteryManager.EXTRA_HEALTH, 0)) {
-                BatteryManager.BATTERY_HEALTH_GOOD -> "Good"
-                BatteryManager.BATTERY_HEALTH_OVERHEAT -> "Overheated"
-                BatteryManager.BATTERY_HEALTH_DEAD -> "Dead"
-                BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> "Over voltage"
-                BatteryManager.BATTERY_HEALTH_COLD -> "Too cold"
-                BatteryManager.BATTERY_HEALTH_UNSPECIFIED_FAILURE -> "Failure"
-                else -> "Not available"
+                BatteryManager.BATTERY_HEALTH_GOOD -> tr(S.good)
+                BatteryManager.BATTERY_HEALTH_OVERHEAT -> tr(S.overheated)
+                BatteryManager.BATTERY_HEALTH_DEAD -> tr(S.dead)
+                BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> tr(S.over_voltage)
+                BatteryManager.BATTERY_HEALTH_COLD -> tr(S.too_cold)
+                BatteryManager.BATTERY_HEALTH_UNSPECIFIED_FAILURE -> tr(S.failure)
+                else -> tr(S.not_available)
             },
-            technology = i.getStringExtra(BatteryManager.EXTRA_TECHNOLOGY).orEmpty().ifEmpty { "Unknown" },
+            technology = i.getStringExtra(BatteryManager.EXTRA_TECHNOLOGY).orEmpty().ifEmpty { tr(S.unknown) },
             cycles = if (Build.VERSION.SDK_INT >= 34) i.getIntExtra(BatteryManager.EXTRA_CYCLE_COUNT, -1).takeIf { it > 0 } else null,
             chargeUah = bm.getLongProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER).takeIf { it > 100_000 },
             timeToFullMs = if (Build.VERSION.SDK_INT >= 28 && charging) bm.computeChargeTimeRemaining().takeIf { it > 0 } else null,
@@ -125,12 +126,12 @@ object DeviceInfo {
             if (withLoad) cpuLoad() else null,
             c.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)?.refreshRate ?: 0f,
             when {
-                caps == null -> "No connection"
+                caps == null -> tr(S.no_connection)
                 caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> "VPN"
                 caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
-                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "Mobile"
-                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
-                else -> "Connected"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> tr(S.mobile)
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> tr(S.ethernet)
+                else -> tr(S.connected)
             },
             caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true,
             caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true,
@@ -155,13 +156,13 @@ object DeviceInfo {
     fun live(everyMs: Long = 2000): Flow<Snapshot> = flow { while (true) { emit(snapshot()); delay(everyMs) } }.flowOn(Dispatchers.IO)
 
     fun thermalLabel(s: Int?) = when (s) {
-        null -> "Not available"
-        0 -> "Normal"
-        1 -> "Slightly warm"
-        2 -> "Warm: light throttling"
-        3 -> "Hot: performance limited"
-        4 -> "Very hot"
-        else -> "Critical"
+        null -> tr(S.not_available)
+        0 -> tr(S.normal)
+        1 -> tr(S.slightly_warm)
+        2 -> tr(S.warm_light_throttling)
+        3 -> tr(S.hot_performance_limited)
+        4 -> tr(S.very_hot)
+        else -> tr(S.critical)
     }
 
     val soc: String get() = (if (Build.VERSION.SDK_INT >= 31) "${Build.SOC_MANUFACTURER} ${Build.SOC_MODEL}" else Build.HARDWARE).trim()

@@ -1,5 +1,6 @@
 package com.ultimate.phonecontrol.core
 
+import com.ultimate.phonecontrol.core.R.string as S
 import android.content.Context
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -15,21 +16,24 @@ import org.json.JSONObject
 import java.time.LocalTime
 import java.util.concurrent.TimeUnit
 
-enum class RuleType(val title: String, val desc: String, val unit: String, val options: List<Int>, val default: Int, val preset: String = "") {
-    LOW_BATTERY("Low battery preset", "Applies a preset once the battery drops below this level and restores when charging.", "%", listOf(10, 15, 20, 30, 40, 50), 20, "saver"),
-    HOT_PRESET("High temperature preset", "Applies a preset once the battery gets this warm and restores after cooling down.", " °C", listOf(38, 40, 42, 45), 42, if (RedMagic.detected) "rm_cool" else "saver"),
-    NIGHT("Scheduled night mode", "Applies a preset between the chosen times and restores afterwards.", "", emptyList(), 0, "night"),
-    CHARGE_LIMIT("Charging reminder", "Alert once the battery reaches this level while charging.", "%", listOf(70, 80, 85, 90, 100), 80),
-    BATTERY_HOT("Battery too warm", "Alert above this temperature.", " °C", listOf(38, 40, 42, 45), 42),
-    STORAGE_LOW("Storage warning", "Alert when less than this percentage is free.", "%", listOf(5, 10, 15, 20), 10),
-    CLEANUP("Scheduled cleanup", "Deletes temporary files, cache folders and empty folders. Never personal files.", " days", listOf(1, 3, 7, 14, 30), 7),
-    REMINDER("Optimization reminder", "Reminds you to optimize.", " days", listOf(1, 3, 7, 14, 30), 7),
-    PERFORMANCE("Performance alert", "Alert when Android reports low memory or overheating.", "", emptyList(), 0),
+enum class RuleType(@param:androidx.annotation.StringRes val titleId: Int, @param:androidx.annotation.StringRes val descId: Int, @param:androidx.annotation.StringRes val unitId: Int, val options: List<Int>, val default: Int, val preset: String = "") {
+    LOW_BATTERY(S.low_battery_preset, S.applies_a_preset_once_the_battery, S.fmt, listOf(10, 15, 20, 30, 40, 50), 20, "saver"),
+    HOT_PRESET(S.high_temperature_preset, S.applies_a_preset_once_the_battery_2, S.c, listOf(38, 40, 42, 45), 42, if (RedMagic.detected) "rm_cool" else "saver"),
+    NIGHT(S.scheduled_night_mode, S.applies_a_preset_between_the_chosen, 0, emptyList(), 0, "night"),
+    CHARGE_LIMIT(S.charging_reminder, S.alert_once_the_battery_reaches_this, S.fmt, listOf(70, 80, 85, 90, 100), 80),
+    BATTERY_HOT(S.battery_too_warm, S.alert_above_this_temperature, S.c, listOf(38, 40, 42, 45), 42),
+    STORAGE_LOW(S.storage_warning, S.alert_when_less_than_this_percentage, S.fmt, listOf(5, 10, 15, 20), 10),
+    CLEANUP(S.scheduled_cleanup, S.deletes_temporary_files_cache_folders_and, S.days, listOf(1, 3, 7, 14, 30), 7),
+    REMINDER(S.optimization_reminder, S.reminds_you_to_optimize, S.days, listOf(1, 3, 7, 14, 30), 7),
+    PERFORMANCE(S.performance_alert, S.alert_when_android_reports_low_memory, 0, emptyList(), 0),;
+    val title get() = tr(titleId)
+    val desc get() = tr(descId)
+    val unit get() = tr(unitId)
 }
 
 class AutomationWorker(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
     override suspend fun doWork(): Result {
-        runCatching { Automation.tick() }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; Errors.log("Automation", it) }
+        runCatching { Automation.tick() }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; Errors.log(tr(S.automation), it) }
         Automation.plan(applicationContext, if (Automation.CHARGE in tags) Automation.CHARGE else Automation.NEXT)
         return Result.success()
     }
@@ -72,7 +76,7 @@ object Automation {
         val wm = WorkManager.getInstance(c)
         // Version 1.0.0 always ran every 15 minutes.
         wm.cancelUniqueWork("automation"); wm.cancelUniqueWork("charging")
-        if (now) runCatching { tick() }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; Errors.log("Automation", it) }
+        if (now) runCatching { tick() }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; Errors.log(tr(S.automation), it) }
         plan(c, if (now) "" else "start")
     }
 
@@ -138,27 +142,27 @@ object Automation {
         }
 
         rules[RuleType.CHARGE_LIMIT]?.let { r ->
-            if (edge("charge", b.charging && b.level >= r.threshold)) Notify.show(10, "Battery at ${b.level}%", "You can unplug the charger.", "battery")
+            if (edge("charge", b.charging && b.level >= r.threshold)) Notify.show(10, tr(S.battery_at, b.level), tr(S.you_can_unplug_the_charger), "battery")
         }
         rules[RuleType.BATTERY_HOT]?.let { r ->
-            if (edge("hot", b.tempC >= r.threshold)) Notify.show(11, "Battery is ${b.tempC} °C", "Unplug the charger or let the device cool down.", "battery")
+            if (edge("hot", b.tempC >= r.threshold)) Notify.show(11, tr(S.battery_is_c, b.tempC), tr(S.unplug_the_charger_or_let_the), "battery")
         }
         rules[RuleType.STORAGE_LOW]?.let { r ->
-            if (edge("storage", 100 - s.diskUsedPct <= r.threshold)) Notify.show(12, "Storage almost full", "${s.diskFree.asBytes()} left. Tap to clean up.", "cleaner")
+            if (edge("storage", 100 - s.diskUsedPct <= r.threshold)) Notify.show(12, tr(S.storage_almost_full), tr(S.left_tap_to_clean_up, s.diskFree.asBytes()), "cleaner")
         }
         rules[RuleType.PERFORMANCE]?.let {
             if (edge("perf", s.lowRam || (s.thermal ?: 0) >= 3))
-                Notify.show(13, "Performance limited", if (s.lowRam) "Android reports low memory." else DeviceInfo.thermalLabel(s.thermal), "performance")
+                Notify.show(13, tr(S.performance_limited), if (s.lowRam) tr(S.android_reports_low_memory) else DeviceInfo.thermalLabel(s.thermal), "performance")
         }
-        rules[RuleType.REMINDER]?.let { r -> if (due("remind", r.threshold)) Notify.show(14, "Time for a checkup", "Tap to analyze your phone.", "home") }
+        rules[RuleType.REMINDER]?.let { r -> if (due("remind", r.threshold)) Notify.show(14, tr(S.time_for_a_checkup), tr(S.tap_to_analyze_your_phone), "home") }
         rules[RuleType.CLEANUP]?.let { r ->
             if (due("clean", r.threshold)) {
                 if (Access.ALL_FILES.granted()) {
                     val cl = Cleaner()
                     val res = cl.delete(cl.scan(Core.prefs.get(Prefs.LARGE_MB)).safeItems)
-                    res.save("Scheduled cleanup")
-                    Notify.show(15, "Cleanup finished", "${res.deleted} items deleted, ${res.bytes.asBytes()} freed.", "cleaner")
-                } else Notify.show(15, "Cleanup not possible", "Grant file access.", "cleaner")
+                    res.save(tr(S.scheduled_cleanup))
+                    Notify.show(15, tr(S.cleanup_finished), tr(S.items_deleted_freed, res.deleted, res.bytes.asBytes()), "cleaner")
+                } else Notify.show(15, tr(S.cleanup_not_possible), tr(S.grant_file_access), "cleaner")
             }
         }
 
@@ -183,7 +187,7 @@ object Automation {
                 PresetEngine.find(r.presetId)?.let { p ->
                     val res = PresetEngine.push(LAYER, p)
                     val done = res.count { it.status == Status.DONE || it.status == Status.ALREADY }
-                    Notify.show(16, "${p.name} active", "$done of ${res.size} settings applied.", "presets")
+                    Notify.show(16, tr(S.active_3, p.name), tr(S.of_settings_applied, done, res.size), "presets")
                 }
             }
             st.put("owner", want)
@@ -196,11 +200,11 @@ object Automation {
     /** Optimization from the widget or quick tile, with only the pre-approved actions. */
     suspend fun optimizeInBackground() {
         if (!Core.prefs.get(Prefs.CONSENT)) {
-            Notify.show(17, "Permission needed first", "Open the app and choose which actions may run automatically.", "home")
+            Notify.show(17, tr(S.permission_needed_first), tr(S.open_the_app_and_choose_which), "home")
             return
         }
         val r = (Optimizer.run().last() as OptEvent.Done).report
-        Notify.show(17, "Optimization finished", "${r.actions.count { it.status == Status.DONE }} actions completed. Score ${r.scoreAfter}.", "reports")
+        Notify.show(17, tr(S.optimization_finished), tr(S.actions_completed_score, r.actions.count { it.status == Status.DONE }, r.scoreAfter), "reports")
     }
 }
 

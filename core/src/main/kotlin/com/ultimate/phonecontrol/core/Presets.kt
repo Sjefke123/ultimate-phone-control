@@ -1,9 +1,12 @@
 package com.ultimate.phonecontrol.core
 
+import com.ultimate.phonecontrol.core.R.string as S
 import com.ultimate.phonecontrol.core.Knob.*
 import org.json.JSONObject
 
-enum class PresetGroup(val title: String) { PROFILE("Profiles"), REDMAGIC("REDMAGIC"), PERFORMANCE("Performance"), BATTERY("Battery"), DAILY("Daily"), CUSTOM("Custom") }
+enum class PresetGroup(@param:androidx.annotation.StringRes val titleId: Int) { PROFILE(S.profiles), REDMAGIC(S.redmagic), PERFORMANCE(S.performance), BATTERY(S.battery), DAILY(S.daily), CUSTOM(S.custom);
+    val title get() = tr(titleId)
+}
 
 data class Preset(val id: String, val name: String, val desc: String, val group: PresetGroup, val values: Map<Knob, Int>,
     /** What the user gives up. */
@@ -41,140 +44,140 @@ object Presets {
 
     /** The five main profiles. Everything else is a variation for a specific situation. */
     val profiles = listOf(
-        Preset("p_ultra", "Ultimate Battery Saver", "Longest battery life. Display, radios and background apps all go to the lowest setting Android allows.", PresetGroup.PROFILE, mapOf(
+        Preset("p_ultra", tr(S.ultimate_battery_saver), tr(S.longest_battery_life_display_radios_and), PresetGroup.PROFILE, mapOf(
             BATTERY_SAVER to 1, SAVER_BOOST to 1, FAST_DOZE to 1, DATA_SAVER to 1, MOBILE_5G to 0, REFRESH to 60, DARK to 2, AUTO_BRIGHTNESS to 0, BRIGHTNESS to 15,
             TIMEOUT to 15, ANIMATION to 0, AOD to 0, PICKUP to 0, NOTIF_WAKE to 0, HAPTIC to 0, SYNC to 0, WIFI_SCAN to 0, BLE_SCAN to 0, MOBILE_ALWAYS_ON to 0,
             BLUETOOTH to 0, LOCATION to 0, FAN to 0, ADAPTIVE_BATTERY to 1, RESTRICT_UNUSED to 1),
-            "Mail and social apps update only when opened. Bluetooth, location, 5G and vibration are off. Calls, SMS and alarms keep working."),
-        Preset("p_saver", "Battery Saver", "Clearly longer battery life while everything you use stays available.", PresetGroup.PROFILE, mapOf(
+            tr(S.mail_and_social_apps_update_only)),
+        Preset("p_saver", tr(S.battery_saver), tr(S.clearly_longer_battery_life_while_everything), PresetGroup.PROFILE, mapOf(
             BATTERY_SAVER to 1, SAVER_BOOST to 1, FAST_DOZE to 1, REFRESH to 60, DARK to 2, AUTO_BRIGHTNESS to 0, BRIGHTNESS to 25, TIMEOUT to 30, AOD to 0, PICKUP to 0,
             WIFI_SCAN to 0, BLE_SCAN to 0, MOBILE_ALWAYS_ON to 0, FAN to 0, ADAPTIVE_BATTERY to 1),
-            "The display is dimmer and 60 Hz, and some notifications arrive later. Sync, Bluetooth, location and 5G stay on."),
-        Preset("p_balanced", "Balanced", "For every day: smooth, without waste in the background.", PresetGroup.PROFILE, mapOf(
+            tr(S.the_display_is_dimmer_and_60)),
+        Preset("p_balanced", tr(S.balanced), tr(S.for_every_day_smooth_without_waste), PresetGroup.PROFILE, mapOf(
             BATTERY_SAVER to 0, SAVER_TRIGGER to 20, ADAPTIVE_BATTERY to 1, REFRESH to 120, AUTO_BRIGHTNESS to 1, TIMEOUT to 60, ANIMATION to 100, SYNC to 1, DND to 0,
             WIFI_SCAN to 0, BLE_SCAN to 0, FAN to 0),
-            "Nothing noticeable. Android switches battery saver on by itself at 20%."),
-        Preset("p_gaming", "Gaming", "Smooth and uninterrupted: highest refresh rate, cooling and no notifications.", PresetGroup.PROFILE, mapOf(
+            tr(S.nothing_noticeable_android_switches_battery_save)),
+        Preset("p_gaming", tr(S.gaming), tr(S.smooth_and_uninterrupted_highest_refresh_rate), PresetGroup.PROFILE, mapOf(
             BATTERY_SAVER to 0, REFRESH to 999, FAN to 4, DND to 1, AUTO_BRIGHTNESS to 0, BRIGHTNESS to 75, TIMEOUT to 1800, SYNC to 0, WIFI_SCAN to 0, BLE_SCAN to 0, HAPTIC to 0),
-            "Uses more battery. Only priority notifications come through. Mail does not sync."),
-        Preset("p_performance", "Performance", "Everything at maximum; battery life does not count.", PresetGroup.PROFILE, mapOf(
+            tr(S.uses_more_battery_only_priority_notifications)),
+        Preset("p_performance", tr(S.performance), tr(S.everything_at_maximum_battery_life_does), PresetGroup.PROFILE, mapOf(
             BATTERY_SAVER to 0, SAVER_TRIGGER to 0, ADAPTIVE_BATTERY to 0, FAST_DOZE to 0, REFRESH to 999, FAN to 5, AUTO_BRIGHTNESS to 0, BRIGHTNESS to 100, ANIMATION to 50, TIMEOUT to 600),
-            "Highest battery use and heat. Processor speed itself is controlled by Android and cannot be raised by an app."),
+            tr(S.highest_battery_use_and_heat_processor)),
     )
 
     /** Tuned for the REDMAGIC 11 Air: 144 Hz AMOLED and built-in fan. */
     val redmagic = listOf(
-        red("rm_beast", "Beast", "Everything at maximum, battery ignored: fixed 144 Hz, fan at 5, full brightness.",
+        red("rm_beast", tr(S.beast), tr(S.everything_at_maximum_battery_ignored_fixed),
             BATTERY_SAVER to 0, SAVER_TRIGGER to 0, ADAPTIVE_BATTERY to 0, REFRESH to 999, FAN to 5, AUTO_BRIGHTNESS to 0, BRIGHTNESS to 100,
             TIMEOUT to 1800, ANIMATION to 0, DND to 1, SYNC to 0, WIFI_SCAN to 0, BLE_SCAN to 0),
-        red("rm_esport", "Esports 144", "Lowest latency for shooters: 144 Hz, fan at 4 and no background scanning.",
+        red("rm_esport", tr(S.esports_144), tr(S.lowest_latency_for_shooters_144_hz),
             BATTERY_SAVER to 0, REFRESH to 999, FAN to 4, AUTO_BRIGHTNESS to 0, BRIGHTNESS to 75, DND to 1, SYNC to 0, WIFI_SCAN to 0, BLE_SCAN to 0, HAPTIC to 0, TIMEOUT to 1800),
-        red("rm_marathon", "Long gaming 120", "120 Hz with full cooling: less heat, so performance is throttled later.",
+        red("rm_marathon", tr(S.long_gaming_120), tr(S.n_120_hz_with_full_cooling_less),
             BATTERY_SAVER to 0, REFRESH to 120, FAN to 5, AUTO_BRIGHTNESS to 0, BRIGHTNESS to 60, DND to 1, SYNC to 0, TIMEOUT to 1800),
-        red("rm_daily", "Daily 144", "Smooth display and fast animations, fan off.",
+        red("rm_daily", tr(S.daily_144), tr(S.smooth_display_and_fast_animations_fan),
             BATTERY_SAVER to 0, REFRESH to 999, FAN to 0, ANIMATION to 50, AUTO_BRIGHTNESS to 1, SYNC to 1, TIMEOUT to 120),
-        red("rm_cool", "Cool down", "Fan at 5 and the display on low power until the device is cool again.",
+        red("rm_cool", tr(S.cool_down), tr(S.fan_at_5_and_the_display),
             FAN to 5, REFRESH to 60, AUTO_BRIGHTNESS to 0, BRIGHTNESS to 25, SYNC to 0, TIMEOUT to 30),
-        red("rm_maxbat", "Max battery", "Saves everything it can: fan off, 60 Hz, dark and no background scanning.",
+        red("rm_maxbat", tr(S.max_battery), tr(S.saves_everything_it_can_fan_off),
             FAN to 0, BATTERY_SAVER to 1, REFRESH to 60, DARK to 2, AUTO_BRIGHTNESS to 0, BRIGHTNESS to 15, TIMEOUT to 15, ANIMATION to 0, AOD to 0,
             PICKUP to 0, SYNC to 0, WIFI_SCAN to 0, BLE_SCAN to 0, MOBILE_ALWAYS_ON to 0, HAPTIC to 0, ADAPTIVE_BATTERY to 1, RESTRICT_UNUSED to 1,
             SAVER_BOOST to 1, FAST_DOZE to 1, DATA_SAVER to 1, MOBILE_5G to 0, NOTIF_WAKE to 0),
     )
 
     val performance = listOf(
-        perf("ultimate", "Ultimate Performance", "Highest Hz, full brightness and fast animations. Ignores the battery.",
+        perf("ultimate", tr(S.ultimate_performance), tr(S.highest_hz_full_brightness_and_fast),
             BATTERY_SAVER to 0, SAVER_TRIGGER to 0, ADAPTIVE_BATTERY to 0, REFRESH to 999, FAN to 5, AUTO_BRIGHTNESS to 0, BRIGHTNESS to 100, ANIMATION to 50, TIMEOUT to 600),
-        perf("extreme_perf", "Extreme Performance", "Like Ultimate, with all animations, sync and background scanning off as well.",
+        perf("extreme_perf", tr(S.extreme_performance), tr(S.like_ultimate_with_all_animations_sync),
             BATTERY_SAVER to 0, SAVER_TRIGGER to 0, ADAPTIVE_BATTERY to 0, REFRESH to 999, FAN to 5, AUTO_BRIGHTNESS to 0, BRIGHTNESS to 100, ANIMATION to 0, TIMEOUT to 1800,
             SYNC to 0, WIFI_SCAN to 0, BLE_SCAN to 0, AOD to 0),
-        perf("competitive", "Competitive Gaming", "As little latency and distraction as possible: fixed Hz, no notifications, vibration or scanning.",
+        perf("competitive", tr(S.competitive_gaming), tr(S.as_little_latency_and_distraction_as),
             BATTERY_SAVER to 0, REFRESH to 999, FAN to 4, DND to 1, HAPTIC to 0, SYNC to 0, WIFI_SCAN to 0, BLE_SCAN to 0, AUTO_BRIGHTNESS to 0, BRIGHTNESS to 75, TIMEOUT to 1800),
-        perf("gaming_max", "Ultimate Gaming", "Maximum Hz, full brightness, full cooling and no notifications.",
+        perf("gaming_max", tr(S.ultimate_gaming), tr(S.maximum_hz_full_brightness_full_cooling),
             BATTERY_SAVER to 0, SAVER_TRIGGER to 0, ADAPTIVE_BATTERY to 0, REFRESH to 999, FAN to 5, DND to 1, AUTO_BRIGHTNESS to 0, BRIGHTNESS to 100, TIMEOUT to 1800, SYNC to 0,
             WIFI_SCAN to 0, BLE_SCAN to 0),
-        perf("balanced_perf", "Balanced Performance", "High Hz with automatic brightness and normal sync.",
+        perf("balanced_perf", tr(S.balanced_performance), tr(S.high_hz_with_automatic_brightness_and),
             BATTERY_SAVER to 0, REFRESH to 999, AUTO_BRIGHTNESS to 1, ANIMATION to 75, SYNC to 1, TIMEOUT to 120),
-        perf("standard", "Standard", "Normal Android values.",
+        perf("standard", tr(S.standard), tr(S.normal_android_values),
             BATTERY_SAVER to 0, ANIMATION to 100, AUTO_BRIGHTNESS to 1, SYNC to 1, DND to 0, TIMEOUT to 60, HAPTIC to 1, ADAPTIVE_BATTERY to 1, REFRESH to 120),
-        perf("developer", "Developer", "Display stays on long, fast animations and all radios available.",
+        perf("developer", tr(S.developer), tr(S.display_stays_on_long_fast_animations),
             BATTERY_SAVER to 0, ANIMATION to 50, TIMEOUT to 1800, SYNC to 1, MOBILE_ALWAYS_ON to 1, WIFI_SCAN to 1),
-        perf("silent_perf", "Silent Performance", "High Hz without sound: fan off, ringer silent and no notifications.",
+        perf("silent_perf", tr(S.silent_performance), tr(S.high_hz_without_sound_fan_off),
             BATTERY_SAVER to 0, REFRESH to 999, FAN to 0, RINGER to 0, DND to 1, HAPTIC to 0, ANIMATION to 50),
-        perf("gaming_balanced", "Gaming Balance", "Smooth gaming with moderate brightness.",
+        perf("gaming_balanced", tr(S.gaming_balance), tr(S.smooth_gaming_with_moderate_brightness),
             BATTERY_SAVER to 0, REFRESH to 90, DND to 1, AUTO_BRIGHTNESS to 0, BRIGHTNESS to 50, TIMEOUT to 600),
-        perf("gaming_eco", "Gaming Eco", "60 Hz and lower brightness for longer sessions.",
+        perf("gaming_eco", tr(S.gaming_eco), tr(S.n_60_hz_and_lower_brightness_for),
             REFRESH to 60, DND to 1, AUTO_BRIGHTNESS to 0, BRIGHTNESS to 40, TIMEOUT to 600, SYNC to 0),
-        perf("snappy", "Fast interface", "Shorter animations: menus feel faster, the processor does not get faster.",
+        perf("snappy", tr(S.fast_interface), tr(S.shorter_animations_menus_feel_faster_the),
             ANIMATION to 50, HAPTIC to 1),
-        perf("instant", "Instant (no animations)", "All system animations off.", ANIMATION to 0),
-        perf("smooth", "Ultra smooth", "Fixed highest refresh rate with normal animations.",
+        perf("instant", tr(S.instant_no_animations), tr(S.all_system_animations_off), ANIMATION to 0),
+        perf("smooth", tr(S.ultra_smooth), tr(S.fixed_highest_refresh_rate_with_normal),
             REFRESH to 999, ANIMATION to 100, BATTERY_SAVER to 0),
-        perf("sustained", "Sustained performance", "Fixed performance mode: steady instead of peak performance, on devices that support it.",
+        perf("sustained", tr(S.sustained_performance), tr(S.fixed_performance_mode_steady_instead_of),
             FIXED_PERFORMANCE to 1, BATTERY_SAVER to 0),
-        perf("benchmark", "Benchmark", "Fixed conditions for fair, repeatable measurements.",
+        perf("benchmark", tr(S.benchmark), tr(S.fixed_conditions_for_fair_repeatable_measurement),
             FIXED_PERFORMANCE to 1, BATTERY_SAVER to 0, SYNC to 0, DND to 1, AUTO_BRIGHTNESS to 0, BRIGHTNESS to 50, REFRESH to 999),
-        perf("stream", "Video and streaming", "Display stays on long, bright picture and no interruptions.",
+        perf("stream", tr(S.video_and_streaming), tr(S.display_stays_on_long_bright_picture),
             DND to 1, TIMEOUT to 1800, AUTO_BRIGHTNESS to 0, BRIGHTNESS to 75, BATTERY_SAVER to 0),
-        perf("work", "Productive", "Fast animations, sync on and a generous timeout.",
+        perf("work", tr(S.productive), tr(S.fast_animations_sync_on_and_a),
             ANIMATION to 50, SYNC to 1, TIMEOUT to 300, AUTO_BRIGHTNESS to 1, BATTERY_SAVER to 0),
-        perf("low_latency", "Low latency", "For audio and competitive gaming: no background scanning and the highest Hz.",
+        perf("low_latency", tr(S.low_latency), tr(S.for_audio_and_competitive_gaming_no),
             REFRESH to 999, WIFI_SCAN to 0, BLE_SCAN to 0, SYNC to 0, DND to 1, BATTERY_SAVER to 0),
     )
 
     val battery = listOf(
-        bat("light_saver", "Light saving", "You barely notice it: shorter timeout and automatic brightness.",
+        bat("light_saver", tr(S.light_saving), tr(S.you_barely_notice_it_shorter_timeout),
             TIMEOUT to 60, AUTO_BRIGHTNESS to 1),
-        bat("saver", "Everyday saver", "Battery saver, 60 Hz, dim display and no background scanning.",
+        bat("saver", tr(S.everyday_saver), tr(S.battery_saver_60_hz_dim_display),
             BATTERY_SAVER to 1, REFRESH to 60, AUTO_BRIGHTNESS to 0, BRIGHTNESS to 25, TIMEOUT to 30, AOD to 0, WIFI_SCAN to 0,
             BLE_SCAN to 0, MOBILE_ALWAYS_ON to 0, ADAPTIVE_BATTERY to 1, SAVER_BOOST to 1),
-        bat("extreme", "Extreme saver", "Everything on low power, including restricting unused apps.",
+        bat("extreme", tr(S.extreme_saver), tr(S.everything_on_low_power_including_restricting),
             BATTERY_SAVER to 1, REFRESH to 60, AUTO_BRIGHTNESS to 0, BRIGHTNESS to 15, TIMEOUT to 15, ANIMATION to 0, DARK to 2,
             HAPTIC to 0, SYNC to 0, AOD to 0, WIFI_SCAN to 0, BLE_SCAN to 0, RESTRICT_UNUSED to 1, PICKUP to 0, NOTIF_WAKE to 0, MOBILE_ALWAYS_ON to 0, SAVER_BOOST to 1, FAST_DOZE to 1, DATA_SAVER to 1),
-        bat("night_bat", "Night saver", "For the night, next to your bed without a charger.",
+        bat("night_bat", tr(S.night_saver), tr(S.for_the_night_next_to_your),
             BATTERY_SAVER to 1, DND to 1, SYNC to 0, AOD to 0, AUTO_BRIGHTNESS to 0, BRIGHTNESS to 10, TIMEOUT to 15, NOTIF_WAKE to 0, WIFI_SCAN to 0, BLE_SCAN to 0, FAST_DOZE to 1, SAVER_BOOST to 1),
-        bat("travel", "On the go", "Saves power, but sound, location and sync keep working.",
+        bat("travel", tr(S.on_the_go), tr(S.saves_power_but_sound_location_and),
             BATTERY_SAVER to 1, TIMEOUT to 30, WIFI_SCAN to 0, BLE_SCAN to 0, REFRESH to 60, SYNC to 1),
-        bat("charging", "Charging", "Low display usage, so more power goes to the battery.",
+        bat("charging", tr(S.charging), tr(S.low_display_usage_so_more_power),
             TIMEOUT to 15, AUTO_BRIGHTNESS to 0, BRIGHTNESS to 25, REFRESH to 60, SYNC to 0),
-        bat("amoled", "AMOLED saver", "Dark mode and low brightness: black pixels use almost nothing on OLED.",
+        bat("amoled", tr(S.amoled_saver), tr(S.dark_mode_and_low_brightness_black),
             DARK to 2, AUTO_BRIGHTNESS to 0, BRIGHTNESS to 25, AOD to 0, TIMEOUT to 30),
-        bat("screen", "Display saver", "Only tackles the display, usually the biggest consumer.",
+        bat("screen", tr(S.display_saver), tr(S.only_tackles_the_display_usually_the),
             AUTO_BRIGHTNESS to 0, BRIGHTNESS to 25, TIMEOUT to 15, REFRESH to 60, AOD to 0, PICKUP to 0, NOTIF_WAKE to 0, DARK to 2),
-        bat("radio", "Radios at rest", "Stops background scanning, keeps mobile data asleep while on Wi-Fi and uses 4G instead of 5G.",
+        bat("radio", tr(S.radios_at_rest), tr(S.stops_background_scanning_keeps_mobile_data),
             WIFI_SCAN to 0, BLE_SCAN to 0, MOBILE_ALWAYS_ON to 0, MOBILE_5G to 0),
-        bat("standby", "Long standby", "For when the phone will be left unused for a long time.",
+        bat("standby", tr(S.long_standby), tr(S.for_when_the_phone_will_be),
             BATTERY_SAVER to 1, SYNC to 0, AOD to 0, PICKUP to 0, WIFI_SCAN to 0, BLE_SCAN to 0, MOBILE_ALWAYS_ON to 0, ADAPTIVE_BATTERY to 1, NOTIF_WAKE to 0, SAVER_BOOST to 1, FAST_DOZE to 1, DATA_SAVER to 1),
-        bat("background", "Restrict background", "Adaptive battery on and unused apps locked in the background.",
+        bat("background", tr(S.restrict_background), tr(S.adaptive_battery_on_and_unused_apps),
             BATTERY_SAVER to 1, ADAPTIVE_BATTERY to 1, RESTRICT_UNUSED to 1, SYNC to 0, SAVER_BOOST to 1, FAST_DOZE to 1, DATA_SAVER to 1),
-        bat("auto30", "Automatic from 30%", "Android turns on battery saver itself below 30%.",
+        bat("auto30", tr(S.automatic_from_30), tr(S.android_turns_on_battery_saver_itself),
             SAVER_TRIGGER to 30, ADAPTIVE_BATTERY to 1),
-        bat("offline", "Offline reading", "Bluetooth, location and sync off; turning on airplane mode yourself saves even more.",
+        bat("offline", tr(S.offline_reading), tr(S.bluetooth_location_and_sync_off_turning),
             BLUETOOTH to 0, LOCATION to 0, SYNC to 0, AUTO_BRIGHTNESS to 0, BRIGHTNESS to 25, REFRESH to 60),
-        bat("festival", "Day without charger", "Stay reachable for calls and texts, otherwise as little as possible.",
+        bat("festival", tr(S.day_without_charger), tr(S.stay_reachable_for_calls_and_texts),
             BATTERY_SAVER to 1, SYNC to 0, BLUETOOTH to 0, LOCATION to 0, AUTO_BRIGHTNESS to 0, BRIGHTNESS to 25, TIMEOUT to 15,
             REFRESH to 60, AOD to 0, RINGER to 2, SAVER_BOOST to 1, FAST_DOZE to 1, DATA_SAVER to 1, MOBILE_5G to 0, PICKUP to 0),
-        bat("emergency", "Emergency reserve", "For the last few percent. Calls keep working.",
+        bat("emergency", tr(S.emergency_reserve), tr(S.for_the_last_few_percent_calls),
             BATTERY_SAVER to 1, AUTO_BRIGHTNESS to 0, BRIGHTNESS to 5, TIMEOUT to 15, ANIMATION to 0, HAPTIC to 0, SYNC to 0, BLUETOOTH to 0,
             LOCATION to 0, WIFI_SCAN to 0, BLE_SCAN to 0, AOD to 0, PICKUP to 0, DARK to 2, REFRESH to 60, SAVER_BOOST to 1, FAST_DOZE to 1, DATA_SAVER to 1, MOBILE_5G to 0, NOTIF_WAKE to 0, MOBILE_ALWAYS_ON to 0),
-        bat("office", "Office day", "Wi-Fi and sync on, vibration off and a low-power display.",
+        bat("office", tr(S.office_day), tr(S.wi_fi_and_sync_on_vibration),
             AUTO_BRIGHTNESS to 1, TIMEOUT to 60, HAPTIC to 0, AOD to 0, MOBILE_ALWAYS_ON to 0, SYNC to 1),
-        bat("sleep", "Deep sleep", "Only changes what happens with the display off: Android enters deep sleep after 5 minutes instead of an hour.",
+        bat("sleep", tr(S.deep_sleep), tr(S.only_changes_what_happens_with_the),
             FAST_DOZE to 1, NOTIF_WAKE to 0, PICKUP to 0, AOD to 0, WIFI_SCAN to 0, BLE_SCAN to 0, ADAPTIVE_BATTERY to 1),
-        bat("data", "Data saver", "Background apps use no mobile data and 5G is off. Good with weak reception.",
+        bat("data", tr(S.data_saver), tr(S.background_apps_use_no_mobile_data),
             DATA_SAVER to 1, MOBILE_5G to 0, MOBILE_ALWAYS_ON to 0, SYNC to 0),
-        bat("gps", "Navigation saver", "Location stays on, everything else goes down.",
+        bat("gps", tr(S.navigation_saver), tr(S.location_stays_on_everything_else_goes),
             LOCATION to 1, SYNC to 0, REFRESH to 60, WIFI_SCAN to 0, AUTO_BRIGHTNESS to 1, ANIMATION to 50),
     )
 
     val daily = listOf(
-        day("balanced", "Balanced Mode", "Normal animations, automatic brightness and sync on.",
+        day("balanced", tr(S.balanced_mode), tr(S.normal_animations_automatic_brightness_and_sync),
             AUTO_BRIGHTNESS to 1, TIMEOUT to 60, ANIMATION to 100, SYNC to 1, DND to 0, BATTERY_SAVER to 0),
-        day("silent", "Silent Mode", "Ringer silent, Do Not Disturb on and no touch vibration.", RINGER to 0, DND to 1, HAPTIC to 0),
-        day("night", "Night mode", "Dark, extra dim and no notifications.",
+        day("silent", tr(S.silent_mode), tr(S.ringer_silent_do_not_disturb_on), RINGER to 0, DND to 1, HAPTIC to 0),
+        day("night", tr(S.night_mode), tr(S.dark_extra_dim_and_no_notifications),
             DARK to 2, EXTRA_DIM to 1, DND to 1, AUTO_BRIGHTNESS to 0, BRIGHTNESS to 10, TIMEOUT to 30),
-        day("reading", "Reading", "Display stays on long at a soft brightness.",
+        day("reading", tr(S.reading), tr(S.display_stays_on_long_at_a),
             TIMEOUT to 1800, AUTO_BRIGHTNESS to 0, BRIGHTNESS to 40, DND to 1, REFRESH to 60),
-        day("outdoor", "Outside in the sun", "Maximum brightness and vibration on.",
+        day("outdoor", tr(S.outside_in_the_sun), tr(S.maximum_brightness_and_vibration_on),
             AUTO_BRIGHTNESS to 0, BRIGHTNESS to 100, HAPTIC to 1, TIMEOUT to 60),
     )
 

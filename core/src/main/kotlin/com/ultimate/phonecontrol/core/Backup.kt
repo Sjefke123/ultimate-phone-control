@@ -1,14 +1,16 @@
 package com.ultimate.phonecontrol.core
 
+import com.ultimate.phonecontrol.core.R.string as S
 import android.util.Base64
 import kotlinx.coroutines.flow.first
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-enum class BackupPart(val title: String, val private: Boolean = false) {
-    SETTINGS("App settings and theme"), PRESETS("Custom presets"), RULES("Automations"),
-    GAMES("Gaming profiles", true), WALLPAPER("Custom background", true), CLIPS("Clipboard notes", true),
+enum class BackupPart(@param:androidx.annotation.StringRes val titleId: Int, val private: Boolean = false) {
+    SETTINGS(S.app_settings_and_theme), PRESETS(S.custom_presets), RULES(S.automations),
+    GAMES(S.gaming_profiles, true), WALLPAPER(S.custom_background, true), CLIPS(S.clipboard_notes, true),;
+    val title get() = tr(titleId)
 }
 
 object Backup {
@@ -41,9 +43,9 @@ object Backup {
 
     /** Validates the whole file before anything is overwritten, and saves a restore point first. */
     suspend fun import(text: String, makeRecovery: Boolean = true): List<String> {
-        val o = runCatching { JSONObject(text) }.getOrElse { error("This is not a valid JSON file") }
-        require(o.optString("app") == "ultimate-phone-control") { "This file is not a backup of this app" }
-        require(o.optInt("format") in 1..FORMAT) { "This backup was made with a newer version of the app" }
+        val o = runCatching { JSONObject(text) }.getOrElse { error(tr(S.this_is_not_a_valid_json)) }
+        require(o.optString("app") == "ultimate-phone-control") { tr(S.this_file_is_not_a_backup) }
+        require(o.optInt("format") in 1..FORMAT) { tr(S.this_backup_was_made_with_a) }
         fun list(k: String) = o.optJSONArray(k)?.let { a -> List(a.length()) { a.getJSONObject(it) } }
         val presets = list("PRESETS")?.map { Preset.fromJson(it.toString()) }?.filter { p -> Presets.all.none { it.id == p.id } }
         val rules = list("RULES")?.mapNotNull { r ->

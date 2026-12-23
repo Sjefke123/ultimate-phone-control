@@ -1,5 +1,6 @@
 package com.ultimate.phonecontrol.core
 
+import com.ultimate.phonecontrol.core.R.string as S
 import android.content.ComponentName
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
@@ -26,9 +27,9 @@ data class ShellState(
     val rootGranted: Boolean = false,
 ) {
     val label get() = when {
-        rootGranted -> "Root mode"
-        shizukuGranted -> "Shizuku mode"
-        else -> "Standard mode (no root)"
+        rootGranted -> tr(S.root_mode)
+        shizukuGranted -> tr(S.shizuku_mode)
+        else -> tr(S.standard_mode_no_root)
     }
 }
 
@@ -104,10 +105,10 @@ object Shell {
                     withTimeoutOrNull(8000) { while (service == null) delay(50) }
                 }
                 val raw = runCatching { service?.exec(arrayOf(*cmd)) }.getOrNull()
-                    ?: return@withContext ShellResult(-1, "Shizuku service not reachable")
+                    ?: return@withContext ShellResult(-1, tr(S.shizuku_service_not_reachable))
                 ShellResult(raw.substringBefore('\n').toIntOrNull() ?: -1, raw.substringAfter('\n', ""))
             }
-            else -> ShellResult(-1, "No Shizuku or root active")
+            else -> ShellResult(-1, tr(S.no_shizuku_or_root_active))
         }
     }
 

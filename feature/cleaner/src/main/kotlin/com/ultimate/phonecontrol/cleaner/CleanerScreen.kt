@@ -1,5 +1,6 @@
 package com.ultimate.phonecontrol.cleaner
 
+import com.ultimate.phonecontrol.core.R.string as S
 import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -41,7 +42,7 @@ private object Model {
                 val r = Cleaner().scan(Core.prefs.get(Prefs.LARGE_MB)) { n -> st.update { it.copy(count = n) } }
                 st.value = St(result = r, picked = r.safeItems.map { it.file.path }.toSet(), done = keepDone)
             } catch (e: kotlinx.coroutines.CancellationException) { st.value = St(); throw e }
-            catch (e: Exception) { st.value = St(error = e.message ?: "Scan failed") }
+            catch (e: Exception) { st.value = St(error = e.message ?: tr(S.scan_failed)) }
         }
     }
     fun stop() { job?.cancel() }
@@ -49,8 +50,8 @@ private object Model {
         if (st.value.deleting) return
         st.update { it.copy(deleting = true) }
         Core.scope.launch {
-            try { val d = Cleaner().delete(items); d.save("Cleaner"); st.update { it.copy(deleting = false) }; scan(d) }
-            catch (e: Exception) { Errors.log("Cleaner", e); st.update { it.copy(deleting = false, error = e.message ?: "Deleting failed") } }
+            try { val d = Cleaner().delete(items); d.save(tr(S.cleaner)); st.update { it.copy(deleting = false) }; scan(d) }
+            catch (e: Exception) { Errors.log(tr(S.cleaner), e); st.update { it.copy(deleting = false, error = e.message ?: tr(S.deleting_failed)) } }
         }
     }
 }
@@ -74,30 +75,30 @@ fun CleanerScreen() {
     if (ask) {
         val safe = st.result?.safeItems?.map { it.file.path }?.toSet().orEmpty()
         val personal = chosen.count { it.file.path !in safe }
-        Confirm("Permanently delete ${chosen.size} items?", "This frees ${chosen.sumOf { it.size }.asBytes()} and cannot be undone." +
-            if (personal > 0) "\n\n$personal of these may be personal files." else "", "Delete", true, { ask = false }, extra = {
+        Confirm(tr(S.permanently_delete_items, chosen.size), tr(S.this_frees_and_cannot_be_undone, chosen.sumOf { it.size }.asBytes()) +
+            if (personal > 0) tr(S.of_these_may_be_personal_files, personal) else "", tr(S.delete), true, { ask = false }, extra = {
             Spacer(Modifier.height(8.dp))
-            chosen.sortedByDescending { it.size }.take(8).forEach { Text("${it.file.name} · ${if (it.dir) "empty folder" else it.size.asBytes()}", color = Neon.dim, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.MiddleEllipsis) }
-            if (chosen.size > 8) Body("and ${chosen.size - 8} more, shown in the list behind this window")
+            chosen.sortedByDescending { it.size }.take(8).forEach { Text("${it.file.name} · ${if (it.dir) tr(S.empty_folder) else it.size.asBytes()}", color = Neon.dim, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.MiddleEllipsis) }
+            if (chosen.size > 8) Body(tr(S.and_more_shown_in_the_list, chosen.size - 8))
         }) { Model.delete(chosen) }
     }
-    Page("Cleaner", back = false) {
+    Page(tr(S.cleaner), back = false) {
         listOf(Access.ALL_FILES).filterNot { it.granted() }.forEach { a -> item { AccessCard(a, tick) } }
         st.done?.let { d ->
-            item { NeonCard(glow = true) { Title("${d.bytes.asBytes()} freed"); Body("${d.deleted} items deleted" + if (d.failed.isEmpty()) "." else ", ${d.failed.size} skipped because they changed or are protected."); GhostButton("See exactly what was deleted", Modifier.fillMaxWidth().padding(top = 8.dp)) { nav("cleanups") } } }
+            item { NeonCard(glow = true) { Title(tr(S.freed, d.bytes.asBytes())); Body(tr(S.items_deleted, d.deleted) + if (d.failed.isEmpty()) "." else tr(S.skipped_because_they_changed_or_are, d.failed.size)); GhostButton(tr(S.see_exactly_what_was_deleted), Modifier.fillMaxWidth().padding(top = 8.dp)) { nav("cleanups") } } }
         }
-        st.error?.let { item { NeonCard { Body("Scan failed: $it", color = Neon.bad) } } }
+        st.error?.let { item { NeonCard { Body(tr(S.scan_failed_2, it), color = Neon.bad) } } }
         if (st.scanning || st.deleting) item {
-            Loading(if (st.deleting) "Deleting" else "${st.count} files checked")
-            if (st.scanning) TextButton({ Model.stop() }) { Text("Stop") }
+            Loading(if (st.deleting) tr(S.deleting) else tr(S.files_checked, st.count))
+            if (st.scanning) TextButton({ Model.stop() }) { Text(tr(S.stop_2)) }
         }
         val r = st.result
         if (r == null && !st.scanning) {
             item {
                 NeonCard {
-                    Title("Scanning storage")
-                    Body("The scan looks for junk, duplicates, large files, old downloads, APKs and empty folders. You review everything before anything is deleted.", Modifier.padding(vertical = 8.dp))
-                    NeonButton("Start scan", Modifier.fillMaxWidth(), access, Icons.Rounded.Search) { Model.scan() }
+                    Title(tr(S.scanning_storage))
+                    Body(tr(S.the_scan_looks_for_junk_duplicates), Modifier.padding(vertical = 8.dp))
+                    NeonButton(tr(S.start_scan), Modifier.fillMaxWidth(), access, Icons.Rounded.Search) { Model.scan() }
                 }
             }
         }
@@ -106,15 +107,15 @@ fun CleanerScreen() {
                 val cs = listOf(a.main, a.second, a.third, Neon.warn, Neon.bad, Color(0xFF7FE0D0), Color(0xFF8A9A93))
                 val total = r.byType.values.sum().coerceAtLeast(1)
                 NeonCard {
-                    Title("${r.files} files, ${r.byType.values.sum().asBytes()}")
+                    Title(tr(S.files_2, r.files, r.byType.values.sum().asBytes()))
                     Spacer(Modifier.height(10.dp))
                     StackedBar(r.byType.values.mapIndexed { i, v -> v.toFloat() / total to cs[i % cs.size] })
                     Spacer(Modifier.height(8.dp))
                     r.byType.entries.forEachIndexed { i, (k, v) -> Legend(k.title, v, cs[i % cs.size]) }
-                    if (r.denied > 0) Body("${r.denied} folders were not readable.")
+                    if (r.denied > 0) Body(tr(S.folders_were_not_readable, r.denied))
                 }
             }
-            if (r.items.isEmpty()) item { NeonCard { Body("Nothing found to clean up.") } }
+            if (r.items.isEmpty()) item { NeonCard { Body(tr(S.nothing_found_to_clean_up)) } }
             r.items.forEach { (junk, items) ->
                 item(key = junk.name) {
                     val n = items.count { it.file.path in st.picked }
@@ -125,29 +126,29 @@ fun CleanerScreen() {
                                 Title("${junk.title} (${items.size})")
                                 Body("${items.sumOf { it.size }.asBytes()}. ${junk.hint}.")
                             }
-                            Icon(if (open == junk) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, if (open == junk) "Collapse" else "Expand", tint = Neon.dim)
+                            Icon(if (open == junk) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, if (open == junk) tr(S.collapse) else tr(S.expand), tint = Neon.dim)
                         }
                     }
                 }
                 if (open == junk) items(items, { junk.name + it.file.path }) { FileRow(it, it.file.path in st.picked) { on -> flip(listOf(it), on) } }
             }
             item {
-                NeonButton(if (chosen.isEmpty()) "Nothing selected" else "Delete ${chosen.size} items (${chosen.sumOf { it.size }.asBytes()})", Modifier.fillMaxWidth(), chosen.isNotEmpty() && !st.deleting, Icons.Rounded.Delete) { ask = true }
+                NeonButton(if (chosen.isEmpty()) tr(S.nothing_selected) else tr(S.delete_items, chosen.size, chosen.sumOf { it.size }.asBytes()), Modifier.fillMaxWidth(), chosen.isNotEmpty() && !st.deleting, Icons.Rounded.Delete) { ask = true }
                 Spacer(Modifier.height(8.dp))
-                GhostButton("Scan again", Modifier.fillMaxWidth()) { Model.scan() }
+                GhostButton(tr(S.scan_again), Modifier.fillMaxWidth()) { Model.scan() }
             }
         }
-        item { Head("Limit for large files") }
-        item { Chips(listOf(50, 100, 250, 500, 1000), large, { "$it MB" }) { scope.launch { Core.prefs.set(Prefs.LARGE_MB, it) } } }
-        item { Head("Free up more space") }
+        item { Head(tr(S.limit_for_large_files)) }
+        item { Chips(listOf(50, 100, 250, 500, 1000), large, { tr(S.mb_2, it) }) { scope.launch { Core.prefs.set(Prefs.LARGE_MB, it) } } }
+        item { Head(tr(S.free_up_more_space)) }
         item {
             NeonCard {
-                RowItem("Caches of all apps", "Android clears them itself; requires Shizuku or root", Icons.Rounded.CleaningServices) {
+                RowItem(tr(S.caches_of_all_apps), tr(S.android_clears_them_itself_requires_shizuku), Icons.Rounded.CleaningServices) {
                     scope.launch { val o = Optimizer.trimCaches(); if (o.status == Status.NEEDS_ACCESS) nav("advanced") else c.toast("${o.label}: ${o.detail}") }
                 }
-                RowItem("Cleanup reports", "Exactly what was deleted and when", Icons.Rounded.History) { nav("cleanups") }
-                RowItem("Largest apps", "View storage per app", Icons.Rounded.Apps) { nav("apps") }
-                RowItem("Storage according to Android", "Official storage screen", Icons.Rounded.Storage) { c.openSettings(android.provider.Settings.ACTION_INTERNAL_STORAGE_SETTINGS) }
+                RowItem(tr(S.cleanup_reports), tr(S.exactly_what_was_deleted_and_when), Icons.Rounded.History) { nav("cleanups") }
+                RowItem(tr(S.largest_apps), tr(S.view_storage_per_app), Icons.Rounded.Apps) { nav("apps") }
+                RowItem(tr(S.storage_according_to_android), tr(S.official_storage_screen), Icons.Rounded.Storage) { c.openSettings(android.provider.Settings.ACTION_INTERNAL_STORAGE_SETTINGS) }
             }
         }
     }
@@ -160,24 +161,24 @@ fun CleanupsScreen() {
     var open by remember { mutableStateOf<Long?>(null) }
     var ask by remember { mutableStateOf(false) }
     val f = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
-    if (ask) Confirm("Clear all reports?", "Only the lists are deleted. This does not bring files back.", "Clear", true, { ask = false }) { Core.actions.launch { Core.db.dao().clearCleanups() } }
-    Page("Cleanup reports") {
+    if (ask) Confirm(tr(S.clear_all_reports), tr(S.only_the_lists_are_deleted_this), tr(S.clear), true, { ask = false }) { Core.actions.launch { Core.db.dao().clearCleanups() } }
+    Page(tr(S.cleanup_reports)) {
         val l = rows ?: return@Page
-        if (l.isEmpty()) item { NeonCard { Body("No cleanups yet. After a cleanup you see here exactly which files were deleted.") } }
+        if (l.isEmpty()) item { NeonCard { Body(tr(S.no_cleanups_yet_after_a_cleanup)) } }
         l.forEach { r ->
             item(key = r.id) {
                 NeonCard(onClick = { open = if (open == r.id) null else r.id }) {
-                    Title("${r.bytes.asBytes()} freed"); Body("${f.format(Date(r.time))}. ${r.source}")
-                    KeyValue("Deleted", "${r.deleted} items"); if (r.failed > 0) KeyValue("Skipped", "${r.failed}, changed or protected")
+                    Title(tr(S.freed, r.bytes.asBytes())); Body("${f.format(Date(r.time))}. ${r.source}")
+                    KeyValue(tr(S.deleted), tr(S.items_2, r.deleted)); if (r.failed > 0) KeyValue(tr(S.skipped_2), tr(S.changed_or_protected, r.failed))
                 }
             }
             if (open == r.id) {
-                items(DeleteResult.items(r.json)) { (p, s, d) -> Column(Modifier.padding(horizontal = 12.dp)) { Text(p.substringAfterLast('/'), color = Neon.text); Text("${if (d) "Empty folder" else s.asBytes()} · ${p.substringBeforeLast('/')}", color = Neon.dim, style = MaterialTheme.typography.bodySmall) } }
-                items(DeleteResult.failed(r.json)) { p -> Column(Modifier.padding(horizontal = 12.dp)) { Text(p.substringAfterLast('/'), color = Neon.warn); Text("Skipped · ${p.substringBeforeLast('/')}", color = Neon.dim, style = MaterialTheme.typography.bodySmall) } }
-                if (r.deleted > DeleteResult.MAX) item { Body("Only the first ${DeleteResult.MAX} items are listed.") }
+                items(DeleteResult.items(r.json)) { (p, s, d) -> Column(Modifier.padding(horizontal = 12.dp)) { Text(p.substringAfterLast('/'), color = Neon.text); Text("${if (d) tr(S.empty_folder_2) else s.asBytes()} · ${p.substringBeforeLast('/')}", color = Neon.dim, style = MaterialTheme.typography.bodySmall) } }
+                items(DeleteResult.failed(r.json)) { p -> Column(Modifier.padding(horizontal = 12.dp)) { Text(p.substringAfterLast('/'), color = Neon.warn); Text(tr(S.skipped_3, p.substringBeforeLast('/')), color = Neon.dim, style = MaterialTheme.typography.bodySmall) } }
+                if (r.deleted > DeleteResult.MAX) item { Body(tr(S.only_the_first_items_are_listed, DeleteResult.MAX)) }
             }
         }
-        if (l.isNotEmpty()) item { GhostButton("Clear all reports", Modifier.fillMaxWidth(), danger = true) { ask = true } }
+        if (l.isNotEmpty()) item { GhostButton(tr(S.clear_all_reports_2), Modifier.fillMaxWidth(), danger = true) { ask = true } }
     }
 }
 
@@ -193,7 +194,7 @@ private fun FileRow(it: JunkItem, on: Boolean, change: (Boolean) -> Unit) {
                 color = Neon.dim, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (it.note.isNotEmpty()) Text(it.note, color = Neon.warn, style = MaterialTheme.typography.bodySmall)
         }
-        if (!it.dir) IconButton({ c.openFile(it.file) }) { Icon(Icons.AutoMirrored.Rounded.OpenInNew, "Open ${it.file.name}", tint = Neon.dim) }
+        if (!it.dir) IconButton({ c.openFile(it.file) }) { Icon(Icons.AutoMirrored.Rounded.OpenInNew, tr(S.open_file, it.file.name), tint = Neon.dim) }
     }
 }
 
@@ -203,7 +204,7 @@ private fun android.content.Context.openFile(f: java.io.File) {
         val mime = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(f.extension.lowercase()) ?: "*/*"
         openFirst(Intent(Intent.ACTION_VIEW).setDataAndType(u, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
     }.getOrDefault(false)
-    if (!ok) toast("No app found to open this file")
+    if (!ok) toast(tr(S.no_app_found_to_open_this))
 }
 
 @Composable

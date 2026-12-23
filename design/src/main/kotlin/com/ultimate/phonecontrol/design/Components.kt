@@ -1,5 +1,7 @@
 package com.ultimate.phonecontrol.design
 
+import com.ultimate.phonecontrol.core.R.string as S
+import com.ultimate.phonecontrol.core.tr
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -95,7 +97,7 @@ fun Page(title: String, back: Boolean = true, actions: @Composable () -> Unit = 
     val goBack = LocalBack.current
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = if (back) 4.dp else 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (back) IconButton(goBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = Neon.text) }
+            if (back) IconButton(goBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr(S.back), tint = Neon.text) }
             Text(title, Modifier.weight(1f).semantics { heading() }, color = Neon.text, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             actions()
         }
@@ -236,18 +238,18 @@ fun Confirm(title: String, text: String, ok: String, danger: Boolean = false, on
         title = { Text(title, color = Neon.text) },
         text = { Column(Modifier.verticalScroll(rememberScrollState())) { if (text.isNotEmpty()) Body(text); extra() } },
         confirmButton = { TextButton({ onDismiss(); onOk() }) { Text(ok, color = if (danger) Neon.bad else LocalAccent.current.main, fontWeight = FontWeight.SemiBold) } },
-        dismissButton = { TextButton(onDismiss) { Text("Cancel", color = Neon.dim) } })
+        dismissButton = { TextButton(onDismiss) { Text(tr(S.cancel), color = Neon.dim) } })
 
 @Composable
 fun OutcomeRow(o: Outcome) {
     val a = LocalAccent.current
     val nav = LocalNav.current
     val (icon, tint, word) = when (o.status) {
-        Status.DONE -> Triple(Icons.Rounded.Check, a.main, "Done")
-        Status.ALREADY -> Triple(Icons.Rounded.Check, Neon.dim, "Not needed")
-        Status.NEEDS_ACCESS -> Triple(Icons.Rounded.Lock, Neon.warn, "Access needed")
-        Status.UNSUPPORTED -> Triple(Icons.Rounded.Block, Neon.dim, "Not supported")
-        Status.FAILED -> Triple(Icons.Rounded.Close, Neon.bad, "Failed")
+        Status.DONE -> Triple(Icons.Rounded.Check, a.main, tr(S.done))
+        Status.ALREADY -> Triple(Icons.Rounded.Check, Neon.dim, tr(S.not_needed))
+        Status.NEEDS_ACCESS -> Triple(Icons.Rounded.Lock, Neon.warn, tr(S.access_needed))
+        Status.UNSUPPORTED -> Triple(Icons.Rounded.Block, Neon.dim, tr(S.not_supported))
+        Status.FAILED -> Triple(Icons.Rounded.Close, Neon.bad, tr(S.failed))
     }
     RowItem(o.label, listOf(word, o.detail).filter { it.isNotEmpty() }.joinToString(": "), icon, tint,
         onClick = if (o.status == Status.NEEDS_ACCESS) ({ nav(if (o.needs == Access.SHELL || o.needs == Access.SECURE) "advanced" else "permissions") }) else null)
@@ -273,14 +275,14 @@ fun rememberAccessRequest(onResult: () -> Unit = {}): (Access) -> Unit {
     val nav = LocalNav.current
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
         // After a permanent denial Android shows no dialog any more; go to settings instead.
-        if (r.values.none { it }) Toast.makeText(c, "Denied. You can change this under App info > Permissions.", Toast.LENGTH_LONG).show()
+        if (r.values.none { it }) Toast.makeText(c, tr(S.denied_you_can_change_this_under), Toast.LENGTH_LONG).show()
         onResult()
     }
     return { a ->
         when {
             a == Access.SHELL || a == Access.SECURE -> { Shell.refresh(); nav("advanced") }
             a.runtimePermissions().isNotEmpty() -> launcher.launch(a.runtimePermissions().toTypedArray())
-            else -> if (!c.openFirst(*a.intents(c).toTypedArray())) Toast.makeText(c, "This device has no settings screen for this", Toast.LENGTH_LONG).show()
+            else -> if (!c.openFirst(*a.intents(c).toTypedArray())) Toast.makeText(c, tr(S.this_device_has_no_settings_screen), Toast.LENGTH_LONG).show()
         }
     }
 }
@@ -294,7 +296,7 @@ fun AccessCard(a: Access, tick: Int) {
     if (!granted) NeonCard(Modifier.animateContentSize(), glow = true) {
         Title(a.title)
         Body(a.why, Modifier.padding(vertical = 6.dp))
-        NeonButton(if (a == Access.SHELL || a == Access.SECURE) "Set up" else "Grant access") { ask(a) }
+        NeonButton(if (a == Access.SHELL || a == Access.SECURE) tr(S.set_up) else tr(S.grant_access)) { ask(a) }
     }
 }
 

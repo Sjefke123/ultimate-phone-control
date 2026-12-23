@@ -1,5 +1,7 @@
 package com.ultimate.phonecontrol.design
 
+import com.ultimate.phonecontrol.core.R.string as S
+import com.ultimate.phonecontrol.core.tr
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -7,6 +9,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.FloatState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -35,8 +39,9 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
 
-enum class Backdrop(val title: String) {
-    AMOLED("AMOLED Black"), GALAXY("Dark Galaxy"), WAVES("Neon Waves"), CYBER("Cyberpunk"), AURORA("Aurora"), MINIMAL("Minimal Black"), CUSTOM("Custom image")
+enum class Backdrop(@param:androidx.annotation.StringRes val titleId: Int) {
+    AMOLED(S.amoled_black), GALAXY(S.dark_galaxy), WAVES(S.neon_waves), CYBER(S.cyberpunk), AURORA(S.aurora), MINIMAL(S.minimal_black), CUSTOM(S.custom_image);
+    val title get() = tr(titleId)
 }
 
 private class Dot(val x: Float, val y: Float, val r: Float, val speed: Float, val phase: Float, val tint: Int)
@@ -49,15 +54,22 @@ fun decodeSampled(path: String, maxPx: Int): ImageBitmap? = runCatching {
     BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = s })?.asImageBitmap()
 }.getOrNull()
 
+/** False while nobody touches the display, in battery saver or when animations are off: then nothing may move just for decoration. */
+val LocalMotion = compositionLocalOf { true }
+
+/** Clock for decorative motion in seconds, about 30 frames per second. Read it only while drawing, so nothing recomposes. Stands still if [run] is false or the app is not visible. */
+@Composable
+fun motionClock(run: Boolean, start: Float = 0f): FloatState {
+    val t = remember { mutableFloatStateOf(start) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    if (run) LaunchedEffect(Unit) { lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { while (true) { delay(33); t.floatValue += 0.033f } } }
+    return t
+}
+
 @Composable
 fun AnimatedBackdrop(kind: Backdrop, motion: Boolean, wallpaper: String, modifier: Modifier = Modifier) {
     val accent = LocalAccent.current
-    val t = remember { mutableFloatStateOf(12f) }
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    // About 30 frames per second is enough for slow motion; stops once the app is not visible.
-    if (motion && kind != Backdrop.MINIMAL && kind != Backdrop.CUSTOM) LaunchedEffect(kind) {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { while (true) { delay(33); t.floatValue += 0.033f } }
-    }
+    val t = motionClock(motion && kind != Backdrop.MINIMAL && kind != Backdrop.CUSTOM, 12f)
     val dots = remember(kind) {
         val rnd = Random(7)
         List(if (kind == Backdrop.GALAXY) 130 else 42) {

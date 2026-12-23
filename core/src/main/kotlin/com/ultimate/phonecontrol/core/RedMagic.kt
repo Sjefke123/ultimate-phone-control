@@ -1,5 +1,6 @@
 package com.ultimate.phonecontrol.core
 
+import com.ultimate.phonecontrol.core.R.string as S
 import android.os.Build
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -12,7 +13,7 @@ object RedMagic {
 
     val detected: Boolean by lazy { matches(Build.MANUFACTURER, Build.BRAND, Build.MODEL) }
     val is11Air: Boolean by lazy { Build.MODEL.contains("NX799", true) }
-    val name: String get() = if (is11Air) "REDMAGIC 11 Air" else "${Build.BRAND} ${Build.MODEL}"
+    val name: String get() = if (is11Air) tr(S.redmagic_11_air) else "${Build.BRAND} ${Build.MODEL}"
 
     internal fun matches(manufacturer: String, brand: String, model: String): Boolean {
         val s = "$manufacturer $brand".lowercase()
@@ -29,7 +30,7 @@ object RedMagic {
         val v = level.coerceIn(0, 5)
         // Fixed command with only a bounded number; no outside input.
         val r = Shell.exec("sh", "-c", "echo ${if (v > 0) 1 else 0} > $ENABLE; echo $v > $LEVEL")
-        if (!r.ok) error("REDMAGIC OS blocks this without root. Turn on the fan through Game Space or the control panel.")
+        if (!r.ok) error(tr(S.redmagic_os_blocks_this_without_root))
         return true
     }
 
@@ -37,9 +38,9 @@ object RedMagic {
     suspend fun vendorReport(): String {
         val want = Regex("fan|refresh|cool|game|trigger|fps|hz|nubia|perf|charge|touch", RegexOption.IGNORE_CASE)
         return buildString {
-            appendLine("Device: ${Build.MANUFACTURER} / ${Build.BRAND} / ${Build.MODEL} / ${Build.DEVICE}")
-            appendLine("Build: ${Build.DISPLAY}, Android ${Build.VERSION.RELEASE}")
-            appendLine("Display modes: max ${SystemControl.maxRefresh} Hz")
+            appendLine(tr(S.device_2, Build.MANUFACTURER, Build.BRAND, Build.MODEL, Build.DEVICE))
+            appendLine(tr(S.build_android, Build.DISPLAY, Build.VERSION.RELEASE))
+            appendLine(tr(S.display_modes_max_hz, SystemControl.maxRefresh))
             for (t in listOf("system", "secure", "global")) {
                 appendLine("\n[$t]")
                 Shell.exec("settings", "list", t).out.lineSequence().filter { want.containsMatchIn(it.substringBefore('=')) }.forEach { appendLine(it.take(160)) }

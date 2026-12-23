@@ -6,7 +6,4 @@
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
-    <string name="s_opt">Optimize</string>
-    <string name="s_game">Gaming Hub</string>
-    <string name="s_preset">Presets</string>
 </resources>

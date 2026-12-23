@@ -1,5 +1,6 @@
 package com.ultimate.phonecontrol.gaming
 
+import com.ultimate.phonecontrol.core.R.string as S
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -45,60 +46,60 @@ fun GamingScreen() {
     val games = remember(apps, entries) { apps.orEmpty().filter { r -> val e = entries.find { it.pkg == r.pkg }; r.launchable && (if (e != null) !e.hidden else r.game) } }
     fun label(p: String) = apps?.find { it.pkg == p }?.label ?: p
     edit?.let { e -> GameDialog(label(e.pkg), e) { edit = null } }
-    if (add) AlertDialog({ add = false }, containerColor = Color(0xFF0A100E), title = { Text("Add app as game", color = Neon.text) }, confirmButton = { TextButton({ add = false }) { Text("Close") } }, text = {
+    if (add) AlertDialog({ add = false }, containerColor = Color(0xFF0A100E), title = { Text(tr(S.add_app_as_game), color = Neon.text) }, confirmButton = { TextButton({ add = false }) { Text(tr(S.close)) } }, text = {
         androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 440.dp)) {
             items(apps.orEmpty().filter { r -> r.launchable && r.pkg != c.packageName && games.none { it.pkg == r.pkg } }, { it.pkg }) { r -> RowItem(r.label) { scope.launch { Core.db.dao().put(GameEntry(r.pkg)) }; add = false } }
         }
     })
-    Page("Gaming Hub", back = false, actions = { IconButton({ add = true }) { Icon(Icons.Rounded.Add, "Add game", tint = LocalAccent.current.main) } }) {
+    Page(tr(S.gaming_hub), back = false, actions = { IconButton({ add = true }) { Icon(Icons.Rounded.Add, tr(S.add_game), tint = LocalAccent.current.main) } }) {
         live?.let { s ->
             item {
                 NeonCard(glow = true) {
-                    Title("Playing: ${label(s.pkg)}")
+                    Title(tr(S.playing, label(s.pkg)))
                     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), Arrangement.SpaceBetween) {
                         Gauge(s.fps?.let { (it.fps * 100 / SystemControl.maxRefresh).coerceAtMost(100) }, "FPS", size = 80.dp, center = s.fps?.fps?.toString() ?: "n/a")
-                        Gauge((s.tempC * 2).toInt().coerceIn(0, 100), "Temperature", size = 80.dp, center = "%.0f°".format(s.tempC), color = if (s.tempC >= 42) Neon.bad else Neon.warn)
+                        Gauge((s.tempC * 2).toInt().coerceIn(0, 100), tr(S.temperature), size = 80.dp, center = "%.0f°".format(s.tempC), color = if (s.tempC >= 42) Neon.bad else Neon.warn)
                         Gauge(s.ramPct, "RAM", size = 80.dp, color = LocalAccent.current.second)
                     }
-                    s.fps?.let { KeyValue("Frame time, average", "%.1f ms".format(it.avgMs)); KeyValue("Frame time, slowest 1%", "%.1f ms".format(it.p99Ms)); KeyValue("Stutters", "${it.jankPct}%") }
-                        ?: Body(if (Shell.ready) "This game does not expose frame times." else "Fps and frame times of other apps require Shizuku or root.")
-                    s.pingMs?.let { KeyValue("Network latency", "%.0f ms".format(it)) }
-                    GhostButton("Stop session", Modifier.fillMaxWidth().padding(top = 8.dp)) { GameService.stop(c) }
+                    s.fps?.let { KeyValue(tr(S.frame_time_average), tr(S.ms, it.avgMs)); KeyValue(tr(S.frame_time_slowest_1), tr(S.ms, it.p99Ms)); KeyValue(tr(S.stutters), "${it.jankPct}%") }
+                        ?: Body(if (Shell.ready) tr(S.this_game_does_not_expose_frame) else tr(S.fps_and_frame_times_of_other))
+                    s.pingMs?.let { KeyValue(tr(S.network_latency), tr(S.ms_2, it)) }
+                    GhostButton(tr(S.stop_session), Modifier.fillMaxWidth().padding(top = 8.dp)) { GameService.stop(c) }
                 }
             }
         }
         listOf(Access.USAGE, Access.OVERLAY, Access.DND).filterNot { it.granted() }.forEach { a -> item { AccessCard(a, tick) } }
         item {
             NeonCard {
-                Toggle("Detect games automatically", "Applies the profile when you open a game, also after a restart. Shows a permanent notification; does nothing while the display is off.", watching, Access.USAGE.granted() || watching) { on ->
+                Toggle(tr(S.detect_games_automatically), tr(S.applies_the_profile_when_you_open), watching, Access.USAGE.granted() || watching) { on ->
                     scope.launch { Core.prefs.set(Prefs.GAME_WATCH, on); if (on) GameService.watch(c) else GameService.stop(c) } }
                 val hub = remember { DeviceProfiles.gameHub() }
-                if (hub != null) RowItem("${DeviceProfiles.current.name} Game Space", "Open the official game app", Icons.Rounded.SportsEsports) { c.openFirst(hub) }
-                else if (DeviceProfiles.current.gamePackages.isNotEmpty()) Body("The ${DeviceProfiles.current.name} game app cannot be opened separately. ${DeviceProfiles.current.tips.first()}")
-                RowItem("Test input and latency", "Touch rate, frame times and network", Icons.Rounded.TouchApp) { nav("latency") }
-                RowItem("Gaming presets", "Competitive, Ultimate and more", Icons.Rounded.Tune) { nav("presets/${if (RedMagic.detected) "REDMAGIC" else "PERFORMANCE"}") }
+                if (hub != null) RowItem(tr(S.game_space, DeviceProfiles.current.name), tr(S.open_the_official_game_app), Icons.Rounded.SportsEsports) { c.openFirst(hub) }
+                else if (DeviceProfiles.current.gamePackages.isNotEmpty()) Body(tr(S.the_game_app_cannot_be_opened, DeviceProfiles.current.name, DeviceProfiles.current.tips.first()))
+                RowItem(tr(S.test_input_and_latency), tr(S.touch_rate_frame_times_and_network), Icons.Rounded.TouchApp) { nav("latency") }
+                RowItem(tr(S.gaming_presets), tr(S.competitive_ultimate_and_more), Icons.Rounded.Tune) { nav("presets/${if (RedMagic.detected) "REDMAGIC" else "PERFORMANCE"}") }
             }
         }
-        item { Head("Games (${games.size})") }
-        if (apps == null) item { Loading("Search for games") }
-        else if (games.isEmpty()) item { NeonCard { Body("No games found. Add one yourself with the plus sign.") } }
+        item { Head(tr(S.games_2, games.size)) }
+        if (apps == null) item { Loading(tr(S.search_for_games)) }
+        else if (games.isEmpty()) item { NeonCard { Body(tr(S.no_games_found_add_one_yourself)) } }
         items(games, { it.pkg }) { g ->
             val e = entries.find { it.pkg == g.pkg } ?: GameEntry(g.pkg)
             NeonCard {
-                val p by produceState("", e.presetId) { value = if (e.presetId.isEmpty()) "No preset" else PresetEngine.find(e.presetId)?.name ?: "No preset" }
-                RowItem(g.label, "$p · ${g.weekMs.asDuration()} in 7 days", Icons.Rounded.SportsEsports, trailing = { IconButton({ edit = e }) { Icon(Icons.Rounded.Settings, "${g.label} profile", tint = Neon.dim) } })
-                NeonButton("Play", Modifier.fillMaxWidth(), icon = Icons.Rounded.PlayArrow) { GameService.play(c, g.pkg); if (!AppsRepo.launch(g.pkg)) c.toast("This game cannot be opened") }
+                val p by produceState("", e.presetId) { value = if (e.presetId.isEmpty()) tr(S.no_preset) else PresetEngine.find(e.presetId)?.name ?: tr(S.no_preset) }
+                RowItem(g.label, tr(S.in_7_days_2, p, g.weekMs.asDuration()), Icons.Rounded.SportsEsports, trailing = { IconButton({ edit = e }) { Icon(Icons.Rounded.Settings, tr(S.profile, g.label), tint = Neon.dim) } })
+                NeonButton(tr(S.play), Modifier.fillMaxWidth(), icon = Icons.Rounded.PlayArrow) { GameService.play(c, g.pkg); if (!AppsRepo.launch(g.pkg)) c.toast(tr(S.this_game_cannot_be_opened)) }
             }
         }
         if (sessions.isNotEmpty()) {
-            item { Head("Sessions") }
+            item { Head(tr(S.sessions)) }
             items(sessions.take(30), { it.id }) { s ->
                 NeonCard {
                     Title(label(s.pkg)); Body("${DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(s.start))}, ${s.durationMs.asDuration()}")
-                    KeyValue("Average / lowest 1%", if (s.avgFps > 0) "${s.avgFps} / ${s.low1Fps} fps" else "Not measured")
-                    if (s.p99Ms > 0) KeyValue("Frame time, slowest 1%", "%.1f ms".format(s.p99Ms))
-                    KeyValue("Battery / max. temperature", "${s.batteryUsed}% / ${s.maxTempC} °C")
-                    if (s.pingMs > 0) KeyValue("Network latency", "%.0f ms".format(s.pingMs))
+                    KeyValue(tr(S.average_lowest_1), if (s.avgFps > 0) tr(S.fps, s.avgFps, s.low1Fps) else tr(S.not_measured))
+                    if (s.p99Ms > 0) KeyValue(tr(S.frame_time_slowest_1), tr(S.ms, s.p99Ms))
+                    KeyValue(tr(S.battery_max_temperature), "${s.batteryUsed}% / ${s.maxTempC} °C")
+                    if (s.pingMs > 0) KeyValue(tr(S.network_latency), tr(S.ms_2, s.pingMs))
                 }
             }
         }
@@ -110,18 +111,18 @@ private fun GameDialog(name: String, e0: GameEntry, close: () -> Unit) {
     val scope = Core.actions
     var e by remember { mutableStateOf(e0) }
     AlertDialog(close, containerColor = Color(0xFF0A100E), title = { Text(name, color = Neon.text) },
-        confirmButton = { TextButton({ scope.launch { Core.db.dao().put(e) }; close() }) { Text("Save") } },
-        dismissButton = { TextButton({ scope.launch { Core.db.dao().put(e.copy(hidden = true)) }; close() }) { Text("Not a game", color = Neon.bad) } },
+        confirmButton = { TextButton({ scope.launch { Core.db.dao().put(e) }; close() }) { Text(tr(S.save)) } },
+        dismissButton = { TextButton({ scope.launch { Core.db.dao().put(e.copy(hidden = true)) }; close() }) { Text(tr(S.not_a_game), color = Neon.bad) } },
         text = {
             androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 440.dp)) {
-                item { Toggle("Show overlay", "Fps, temperature, battery and memory", e.overlay) { e = e.copy(overlay = it) } }
-                item { Toggle("Measure network latency", "One short connection every 30 seconds. Turn off for offline games to save battery.", e.ping) { e = e.copy(ping = it) } }
-                item { Choice("Brightness", listOf(-1, 25, 50, 75, 100), e.brightness, { "$it%" }) { e = e.copy(brightness = it) } }
-                item { Choice("Screen timeout", listOf(-1, 120, 300, 600, 1800), e.timeoutSec, { "${it / 60} min" }) { e = e.copy(timeoutSec = it) } }
-                item { Choice("Do Not Disturb", listOf(-1, 1, 0), e.dnd, { if (it == 1) "On" else "Off" }) { e = e.copy(dnd = it) } }
-                item { Body("These settings go back as soon as the game closes, also after a crash or restart.", Modifier.padding(vertical = 8.dp)) }
-                item { Title("Preset while playing") }
-                item { RowItem("No preset", trailing = { RadioButton(e.presetId.isEmpty(), null) }) { e = e.copy(presetId = "") } }
+                item { Toggle(tr(S.show_overlay), tr(S.fps_temperature_battery_and_memory), e.overlay) { e = e.copy(overlay = it) } }
+                item { Toggle(tr(S.measure_network_latency), tr(S.one_short_connection_every_30_seconds), e.ping) { e = e.copy(ping = it) } }
+                item { Choice(tr(S.brightness), listOf(-1, 25, 50, 75, 100), e.brightness, { "$it%" }) { e = e.copy(brightness = it) } }
+                item { Choice(tr(S.screen_timeout), listOf(-1, 120, 300, 600, 1800), e.timeoutSec, { tr(S.min, it / 60) }) { e = e.copy(timeoutSec = it) } }
+                item { Choice(tr(S.do_not_disturb), listOf(-1, 1, 0), e.dnd, { if (it == 1) tr(S.on) else tr(S.off) }) { e = e.copy(dnd = it) } }
+                item { Body(tr(S.these_settings_go_back_as_soon), Modifier.padding(vertical = 8.dp)) }
+                item { Title(tr(S.preset_while_playing)) }
+                item { RowItem(tr(S.no_preset), trailing = { RadioButton(e.presetId.isEmpty(), null) }) { e = e.copy(presetId = "") } }
                 items(listOf(Presets.profiles[3]) + (if (RedMagic.detected) Presets.redmagic else emptyList<Preset>()) + Presets.performance, { it.id }) { p -> RowItem(p.name, trailing = { RadioButton(e.presetId == p.id, null) }) { e = e.copy(presetId = p.id) } }
             }
         })
@@ -130,7 +131,7 @@ private fun GameDialog(name: String, e0: GameEntry, close: () -> Unit) {
 @Composable
 private fun Choice(title: String, options: List<Int>, value: Int, label: (Int) -> String, pick: (Int) -> Unit) = Column(Modifier.padding(vertical = 6.dp)) {
     Text(title, color = Neon.text)
-    Chips(options, value, { if (it < 0) "From preset" else label(it) }, pick)
+    Chips(options, value, { if (it < 0) tr(S.from_preset) else label(it) }, pick)
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -147,11 +148,11 @@ fun LatencyScreen() {
     var net by remember { mutableStateOf<NetStats?>(null) }
     var netBusy by remember { mutableStateOf(false) }
     val a = LocalAccent.current
-    Page("Input and latency") {
-        item { Head("Touch") }
+    Page(tr(S.input_and_latency)) {
+        item { Head(tr(S.touch)) }
         item {
             NeonCard {
-                Body("Move your finger quickly over the area. The app counts every touch sample Android delivers.")
+                Body(tr(S.move_your_finger_quickly_over_the))
                 Box(Modifier.fillMaxWidth().padding(vertical = 10.dp).height(220.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFF07100C)).pointerInteropFilter { e ->
                     if (e.actionMasked == MotionEvent.ACTION_DOWN) { last = 0; times.clear(); delays.clear() }
                     delays += (android.os.SystemClock.uptimeMillis() - e.eventTime).toFloat(); if (delays.size > 400) delays.removeAt(0)
@@ -164,22 +165,22 @@ fun LatencyScreen() {
                     maxFingers = maxOf(maxFingers, e.pointerCount)
                     true
                 }) { Canvas(Modifier.fillMaxSize()) { points.forEach { drawCircle(a.main.copy(alpha = .25f), 48.dp.toPx(), it); drawCircle(a.main, 10.dp.toPx(), it) } } }
-                KeyValue("Touch samples per second", if (times.size < 20) "Not enough data yet" else "%.0f Hz".format(1000 / times.average()))
-                KeyValue("From screen to app", if (delays.size < 5) "Not enough data yet" else "%.1f ms average".format(delays.average()))
-                KeyValue("Fingers at once", "$maxFingers")
-                Body("This is the software part. The latency of the panel itself can only be measured with a high-speed camera.")
+                KeyValue(tr(S.touch_samples_per_second), if (times.size < 20) tr(S.not_enough_data_yet) else tr(S.hz_3, 1000 / times.average()))
+                KeyValue(tr(S.from_screen_to_app), if (delays.size < 5) tr(S.not_enough_data_yet) else tr(S.ms_average, delays.average()))
+                KeyValue(tr(S.fingers_at_once), "$maxFingers")
+                Body(tr(S.this_is_the_software_part_the))
             }
         }
-        item { Head("Frame times") }
+        item { Head(tr(S.frame_times)) }
         item {
             NeonCard {
-                Body("Measures for five seconds how evenly this screen shows frames.")
+                Body(tr(S.measures_for_five_seconds_how_evenly))
                 if (frames.size > 10) {
-                    LineChart(frames.toList(), Modifier.padding(top = 10.dp), min = 0f, max = maxOf(34f, frames.max()), desc = "Time per frame in milliseconds")
-                    KeyValue("Average", "%.2f ms (%.0f Hz)".format(frames.average(), 1000 / frames.average()))
-                    KeyValue("Slowest 1%", "%.1f ms".format(frames.sorted()[(frames.size * .99f).toInt().coerceAtMost(frames.size - 1)]))
+                    LineChart(frames.toList(), Modifier.padding(top = 10.dp), min = 0f, max = maxOf(34f, frames.max()), desc = tr(S.time_per_frame_in_milliseconds))
+                    KeyValue(tr(S.average), tr(S.ms_hz, frames.average(), 1000 / frames.average()))
+                    KeyValue(tr(S.slowest_1), tr(S.ms, frames.sorted()[(frames.size * .99f).toInt().coerceAtMost(frames.size - 1)]))
                 }
-                NeonButton(if (measuring) "Busy" else "Measure frame times", Modifier.fillMaxWidth().padding(top = 10.dp), !measuring) {
+                NeonButton(if (measuring) tr(S.busy) else tr(S.measure_frame_times), Modifier.fillMaxWidth().padding(top = 10.dp), !measuring) {
                     measuring = true
                     scope.launch {
                         val buf = ArrayList<Float>(); var prev = 0L; val end = System.nanoTime() + 5_000_000_000
@@ -189,12 +190,12 @@ fun LatencyScreen() {
                 }
             }
         }
-        item { Head("Network") }
+        item { Head(tr(S.network)) }
         item {
             NeonCard {
-                Body("Twenty connections to 1.1.1.1. A game server may be further away.")
-                net?.let { KeyValue("Latency", "%.0f ms".format(it.avgMs)); KeyValue("Jitter", "%.1f ms".format(it.jitterMs)); KeyValue("Failed", "${it.lossPct}%") }
-                NeonButton(if (netBusy) "Busy" else "Measure network", Modifier.fillMaxWidth().padding(top = 10.dp), !netBusy) {
+                Body(tr(S.twenty_connections_to_1_1_1))
+                net?.let { KeyValue(tr(S.latency), tr(S.ms_2, it.avgMs)); KeyValue(tr(S.jitter), tr(S.ms, it.jitterMs)); KeyValue(tr(S.failed), "${it.lossPct}%") }
+                NeonButton(if (netBusy) tr(S.busy) else tr(S.measure_network), Modifier.fillMaxWidth().padding(top = 10.dp), !netBusy) {
                     netBusy = true
                     scope.launch { net = withContext(Dispatchers.IO) { NetProbe.stats(List(20) { NetProbe.rtt().also { delay(100) } }) } ?: NetStats(0f, 0f, 100, 20); netBusy = false }
                 }

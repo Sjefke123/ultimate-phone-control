@@ -1,5 +1,6 @@
 package com.ultimate.phonecontrol.core
 
+import com.ultimate.phonecontrol.core.R.string as S
 import android.annotation.SuppressLint
 import android.content.Context
 import android.util.Log
@@ -36,7 +37,7 @@ data class Outcome(val label: String, val status: Status, val detail: String = "
 
 fun Long.asBytes(): String {
     if (this < 1024) return "$this B"
-    val units = listOf("KB", "MB", "GB", "TB")
+    val units = listOf("KB", tr(S.mb), "GB", "TB")
     var v = this / 1024.0
     var i = 0
     while (v >= 1024 && i < units.lastIndex) { v /= 1024; i++ }
@@ -53,3 +54,7 @@ fun Long.asDuration(): String {
         else -> "${m}m"
     }
 }
+
+/** Text from strings.xml in the language of the phone. 0 means: no text. */
+fun tr(@androidx.annotation.StringRes id: Int, vararg args: Any?): String =
+    if (id == 0) "" else if (args.isEmpty()) Core.app.getString(id) else Core.app.getString(id, *args)

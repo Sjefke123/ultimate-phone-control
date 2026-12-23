@@ -1,5 +1,6 @@
 package com.ultimate.phonecontrol.core
 
+import com.ultimate.phonecontrol.core.R.string as S
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -41,12 +42,12 @@ object PresetEngine {
             val now = SystemControl.read(k)
             if (now != null && now != before) {
                 val back = SystemControl.rewrite(k, before) == null
-                r = r.copy(detail = r.detail + if (back) "; old value restored automatically" else "; restore failed, please check this yourself")
+                r = r.copy(detail = r.detail + if (back) tr(S.old_value_restored_automatically) else tr(S.restore_failed_please_check_this_yourself))
             }
         }
         if (r.status != Status.ALREADY)
             Core.db.dao().add(Tx(time = System.currentTimeMillis(), source = source, knob = k.name, oldValue = before, newValue = v,
-                status = r.status.name, detail = r.detail, access = k.access?.title ?: "None"))
+                status = r.status.name, detail = r.detail, access = k.access?.title ?: tr(S.none)))
         return r
     }
 
@@ -89,7 +90,7 @@ object PresetEngine {
         for ((k, v) in ordered(before)) {
             val now = SystemControl.read(k)
             if (now == null || now == v) continue
-            val r = change(k, v, "Interrupted change", now)
+            val r = change(k, v, tr(S.interrupted_change), now)
             if (r.status == Status.DONE) n++ else left[k] = v
         }
         val base = decodeKnobs(prefs.get(Prefs.BASELINE))
@@ -122,9 +123,9 @@ object PresetEngine {
         val need = k.access?.takeIf { !it.granted() }
         when {
             no != null -> Plan(k, from, v, Status.UNSUPPORTED, no)
-            from != null && SystemControl.same(k, from, v) -> Plan(k, from, v, Status.ALREADY, "Already set")
-            need != null -> Plan(k, from, v, Status.NEEDS_ACCESS, "Requires: ${need.title}")
-            else -> Plan(k, from, v, Status.DONE, "${from?.let { k.format(it) } ?: "Unknown"} → ${k.format(v)}")
+            from != null && SystemControl.same(k, from, v) -> Plan(k, from, v, Status.ALREADY, tr(S.already_set))
+            need != null -> Plan(k, from, v, Status.NEEDS_ACCESS, tr(S.requires, need.title))
+            else -> Plan(k, from, v, Status.DONE, "${from?.let { k.format(it) } ?: tr(S.unknown)} → ${k.format(v)}")
         }
     }
 
@@ -156,7 +157,7 @@ object PresetEngine {
         want.keys.map { r.results.getValue(it) }
     }
 
-    suspend fun applyOne(k: Knob, v: Int, source: String = "Manual"): Outcome = locked {
+    suspend fun applyOne(k: Knob, v: Int, source: String = tr(S.manual)): Outcome = locked {
         val under = merged(layers())
         transact(source, mapOf(k to v)) { d ->
             // While a layer holds this setting, that layer already knows the user's own value.
@@ -196,7 +197,7 @@ object PresetEngine {
             val mine = rest.filterKeys { it in a.old && moved.add(it) }
             a.copy(old = a.old + mine, under = if (n == 0) l.under else a.under)
         }
-        val d = transact("Restore", now) { d ->
+        val d = transact(tr(S.restore), now) { d ->
             leftovers(now.filterKeys { it in d.open }) + (Prefs.LAYERS to Layer.encode(layers.take(i) + newAbove)) +
                 (if (above.isEmpty()) listOf(Prefs.ACTIVE_PRESET to l.under) else emptyList())
         }
@@ -209,8 +210,8 @@ object PresetEngine {
     suspend fun revert(t: Tx): Outcome {
         val k = Knob.entries.find { it.name == t.knob }
         val old = t.oldValue
-        if (k == null || old == null) return Outcome(t.knob, Status.UNSUPPORTED, "The old value is unknown")
-        val r = applyOne(k, old, "Revert")
+        if (k == null || old == null) return Outcome(t.knob, Status.UNSUPPORTED, tr(S.the_old_value_is_unknown))
+        val r = applyOne(k, old, tr(S.revert))
         if (r.status == Status.DONE || r.status == Status.ALREADY) Core.db.dao().markReverted(t.id)
         return r
     }
@@ -218,7 +219,7 @@ object PresetEngine {
     /** Puts every setting back to the value from before the first change. */
     suspend fun restore(): List<Outcome> = locked {
         val want = merged(layers()) + decodeKnobs(prefs.get(Prefs.BASELINE))
-        val r = transact("Restore", want) { d ->
+        val r = transact(tr(S.restore), want) { d ->
             listOf(Prefs.BASELINE to encodeKnobs(want.filterKeys { it in d.open }), Prefs.LAYERS to "[]",
                 Prefs.ACTIVE_PRESET to "", Prefs.RETRY to d.open.map { it.name }.toSet())
         }
@@ -239,7 +240,7 @@ object PresetEngine {
         if (names.isEmpty()) return@locked 0
         val base = decodeKnobs(prefs.get(Prefs.BASELINE))
         val want = base.filterKeys { it.name in names }
-        val r = transact("Restore", want) { d ->
+        val r = transact(tr(S.restore), want) { d ->
             listOf(Prefs.BASELINE to encodeKnobs(base.filterKeys { it !in want || it in d.open }), Prefs.RETRY to d.open.map { it.name }.toSet())
         }
         r.results.values.count { it.status == Status.DONE }

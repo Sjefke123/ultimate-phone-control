@@ -1,5 +1,6 @@
 package com.ultimate.phonecontrol.core
 
+import com.ultimate.phonecontrol.core.R.string as S
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Environment
@@ -11,15 +12,17 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Actions the big button may perform on its own. The user chooses them in advance. */
-enum class OneClick(val title: String, val desc: String, val access: Access?, val default: Boolean) {
-    OWN_CACHE("Clear own cache", "Only clears this app's cache.", null, true),
-    CLEAN_JUNK("Delete safe junk", "Temporary files, cache folders and empty folders on shared storage. Never photos, videos or documents.", Access.ALL_FILES, false),
-    TRIM_CACHES("Clear app caches", "Android clears the cache of all apps. Apps then start a little slower once.", Access.SHELL, true),
-    TIMEOUT("Shorten screen timeout", "To 1 minute, only if it is longer now.", Access.WRITE_SETTINGS, true),
-    AUTO_BRIGHT("Automatic brightness", "Turns on automatic brightness.", Access.WRITE_SETTINGS, true),
-    ANIMATIONS("Faster animations", "System animations to 50%, only if they are slower.", Access.SECURE, true),
-    BG_SCANS("Background scanning off", "Stops Wi-Fi and Bluetooth scanning while those radios are off. Indoor location can become less accurate.", Access.SECURE, true),
-    RESTRICT("Restrict unused apps", "Limits background activity. Notifications from those apps may arrive later.", Access.SHELL, false);
+enum class OneClick(@param:androidx.annotation.StringRes val titleId: Int, @param:androidx.annotation.StringRes val descId: Int, val access: Access?, val default: Boolean) {
+    OWN_CACHE(S.clear_own_cache, S.only_clears_this_apps_cache, null, true),
+    CLEAN_JUNK(S.delete_safe_junk, S.temporary_files_cache_folders_and_empty, Access.ALL_FILES, false),
+    TRIM_CACHES(S.clear_app_caches, S.android_clears_the_cache_of_all, Access.SHELL, true),
+    TIMEOUT(S.shorten_screen_timeout, S.to_1_minute_only_if_it, Access.WRITE_SETTINGS, true),
+    AUTO_BRIGHT(S.automatic_brightness, S.turns_on_automatic_brightness, Access.WRITE_SETTINGS, true),
+    ANIMATIONS(S.faster_animations, S.system_animations_to_50_nly_if, Access.SECURE, true),
+    BG_SCANS(S.background_scanning_off, S.stops_wi_fi_and_bluetooth_scanning, Access.SECURE, true),
+    RESTRICT(S.restrict_unused_apps, S.limits_background_activity_notifications_from_th, Access.SHELL, false);
+    val title get() = tr(titleId)
+    val desc get() = tr(descId)
 
     companion object { val defaults get() = entries.filter { it.default }.map { it.name }.toSet() }
 }
@@ -37,13 +40,13 @@ data class Report(
         .toString()
 
     fun toText(): String = buildString {
-        appendLine("ULTIMATE PHONE CONTROL: report ${java.text.DateFormat.getDateTimeInstance().format(java.util.Date(time))}")
-        appendLine("${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}")
-        appendLine("Score: $scoreBefore -> $scoreAfter")
-        appendLine("Free storage: ${freeBefore.asBytes()} -> ${freeAfter.asBytes()}")
-        appendLine("\nCompleted and verified:")
+        appendLine(tr(S.ultimate_phone_control_report, java.text.DateFormat.getDateTimeInstance().format(java.util.Date(time))))
+        appendLine(tr(S.android, Build.MANUFACTURER, Build.MODEL, Build.VERSION.RELEASE))
+        appendLine(tr(S.score, scoreBefore, scoreAfter))
+        appendLine(tr(S.free_storage_2, freeBefore.asBytes(), freeAfter.asBytes()))
+        appendLine(tr(S.completed_and_verified))
         actions.forEach { appendLine("- [${it.status}] ${it.label}${if (it.detail.isEmpty()) "" else ": ${it.detail}"}") }
-        appendLine("\nFindings:")
+        appendLine(tr(S.findings))
         findings.forEach { appendLine("- ${it.title}: ${it.detail}") }
     }
 
@@ -79,55 +82,55 @@ object Optimizer {
     private fun free() = StatFs(Environment.getDataDirectory().path).availableBytes
 
     fun run(): Flow<OptEvent> = channelFlow {
-        val titles = listOf("Reading device status", "Analyzing RAM", "Scanning storage", "Checking battery", "Analyzing apps",
-            "Checking network", "Checking system settings", "Running allowed optimizations", "Verifying the result")
+        val titles = listOf(tr(S.reading_device_status), tr(S.analyzing_ram), tr(S.scanning_storage), tr(S.checking_battery), tr(S.analyzing_apps),
+            tr(S.checking_network), tr(S.checking_system_settings), tr(S.running_allowed_optimizations), tr(S.verifying_the_result))
         suspend fun step(i: Int) = send(OptEvent.Step(i, titles.size, titles[i]))
         val chosen = Core.prefs.get(Prefs.ACTIONS)
         val findings = mutableListOf<Finding>()
 
         step(0)
         val before = DeviceInfo.snapshot()
-        before.thermal?.takeIf { it >= 2 }?.let { findings += Finding("Device is warm", DeviceInfo.thermalLabel(it), "performance", 2) }
+        before.thermal?.takeIf { it >= 2 }?.let { findings += Finding(tr(S.device_is_warm), DeviceInfo.thermalLabel(it), "performance", 2) }
 
         step(1)
-        if (before.lowRam) findings += Finding("Low memory", "${before.ramAvail.asBytes()} available. Close heavy apps you are not using.", "apps", 2)
+        if (before.lowRam) findings += Finding(tr(S.low_memory), tr(S.available_close_heavy_apps_you_are, before.ramAvail.asBytes()), "apps", 2)
 
         step(2)
         val cleaner = Cleaner()
         val scan = if (Access.ALL_FILES.granted()) cleaner.scan(Core.prefs.get(Prefs.LARGE_MB)) else null
-        if (scan == null) findings += Finding("Storage not scanned", "Grant file access to find junk and duplicates.", "cleaner", 1)
+        if (scan == null) findings += Finding(tr(S.storage_not_scanned), tr(S.grant_file_access_to_find_junk), "cleaner", 1)
         else {
-            if (scan.safeItems.isNotEmpty()) findings += Finding("Safe junk", "${scan.safeItems.size} items, ${scan.safeBytes.asBytes()}", "cleaner", 1)
-            scan.items[Junk.DUPLICATE]?.let { d -> findings += Finding("Duplicates", "${d.size} files, ${d.sumOf { it.size }.asBytes()}", "cleaner", 1) }
-            scan.items[Junk.LARGE]?.let { d -> findings += Finding("Large files", "${d.size} files, ${d.sumOf { it.size }.asBytes()}", "cleaner", 0) }
+            if (scan.safeItems.isNotEmpty()) findings += Finding(tr(S.safe_junk), tr(S.items, scan.safeItems.size, scan.safeBytes.asBytes()), "cleaner", 1)
+            scan.items[Junk.DUPLICATE]?.let { d -> findings += Finding(tr(S.duplicates), tr(S.files_2, d.size, d.sumOf { it.size }.asBytes()), "cleaner", 1) }
+            scan.items[Junk.LARGE]?.let { d -> findings += Finding(tr(S.large_files), tr(S.files_2, d.size, d.sumOf { it.size }.asBytes()), "cleaner", 0) }
         }
-        if (before.diskUsedPct >= 85) findings += Finding("Storage almost full", "${before.diskUsedPct}% used", "cleaner", 2)
+        if (before.diskUsedPct >= 85) findings += Finding(tr(S.storage_almost_full), tr(S.used, before.diskUsedPct), "cleaner", 2)
 
         step(3)
         val b = before.battery
-        if (b.tempC >= 40) findings += Finding("Battery is warm", "${b.tempC} °C. Let the device cool down.", "battery", 2)
-        if (b.level <= 20 && !b.charging) findings += Finding("Battery almost empty", "${b.level}%. A battery preset helps.", "presets", 1)
+        if (b.tempC >= 40) findings += Finding(tr(S.battery_is_warm), tr(S.c_let_the_device_cool_down, b.tempC), "battery", 2)
+        if (b.level <= 20 && !b.charging) findings += Finding(tr(S.battery_almost_empty), tr(S.a_battery_preset_helps, b.level), "presets", 1)
 
         step(4)
         val apps = AppsRepo.load()
         val unused = apps.filter { it.unused }
-        if (!Access.USAGE.granted()) findings += Finding("App usage unknown", "Grant usage access to find unused apps.", "apps", 1)
-        else if (unused.isNotEmpty()) findings += Finding("Unused apps", "${unused.size} apps, ${unused.sumOf { it.totalBytes }.asBytes()} in total", "apps", 1)
-        apps.count { it.bootStart && !it.system }.takeIf { it > 5 }?.let { findings += Finding("Startup apps", "$it apps start together with Android", "performance", 0) }
+        if (!Access.USAGE.granted()) findings += Finding(tr(S.app_usage_unknown), tr(S.grant_usage_access_to_find_unused), "apps", 1)
+        else if (unused.isNotEmpty()) findings += Finding(tr(S.unused_apps), tr(S.apps_in_total, unused.size, unused.sumOf { it.totalBytes }.asBytes()), "apps", 1)
+        apps.count { it.bootStart && !it.system }.takeIf { it > 5 }?.let { findings += Finding(tr(S.startup_apps), tr(S.apps_start_together_with_android, it), "performance", 0) }
 
         step(5)
-        if (!before.online) findings += Finding("No working internet", before.network, "network", 1)
+        if (!before.online) findings += Finding(tr(S.no_working_internet), before.network, "network", 1)
 
         step(6)
         val cr = Core.app.contentResolver
         if (Settings.Global.getInt(cr, Settings.Global.ADB_ENABLED, 0) == 1)
-            findings += Finding("USB debugging is on", "Turn this off if you do not use it.", "settings", 1)
+            findings += Finding(tr(S.usb_debugging_is_on), tr(S.turn_this_off_if_you_do), "settings", 1)
         val patch = Build.VERSION.SECURITY_PATCH
         runCatching { java.time.LocalDate.parse(patch) }.getOrNull()?.let {
-            if (it.isBefore(java.time.LocalDate.now().minusMonths(6))) findings += Finding("Old security update", "Latest patch: $patch", "diagnostics", 1)
+            if (it.isBefore(java.time.LocalDate.now().minusMonths(6))) findings += Finding(tr(S.old_security_update), tr(S.latest_patch, patch), "diagnostics", 1)
         }
         if (!Core.app.packageManager.hasSystemFeature(PackageManager.FEATURE_SECURE_LOCK_SCREEN) && Build.VERSION.SDK_INT >= 29)
-            findings += Finding("No secure lock screen", "This device does not support it", "diagnostics", 0)
+            findings += Finding(tr(S.no_secure_lock_screen), tr(S.this_device_does_not_support_it), "diagnostics", 0)
 
         step(7)
         val actions = OneClick.entries.filter { it.name in chosen }.map { perform(it, cleaner, scan) }
@@ -142,32 +145,32 @@ object Optimizer {
     }
 
     private suspend fun perform(a: OneClick, cleaner: Cleaner, scan: ScanResult?): Outcome {
-        if (a.access != null && !a.access.granted()) return Outcome(a.title, Status.NEEDS_ACCESS, "Requires: ${a.access.title}", a.access)
+        if (a.access != null && !a.access.granted()) return Outcome(a.title, Status.NEEDS_ACCESS, tr(S.requires, a.access.title), a.access)
         suspend fun knob(k: Knob, v: Int) = PresetEngine.applyOne(k, v, "1-click").copy(label = a.title)
         return runCatching {
             when (a) {
                 OneClick.OWN_CACHE -> {
                     val dir = Core.app.cacheDir
                     val size = dir.walkBottomUp().filter { it.isFile }.sumOf { it.length() }
-                    if (size == 0L) Outcome(a.title, Status.ALREADY, "Cache was already empty")
+                    if (size == 0L) Outcome(a.title, Status.ALREADY, tr(S.cache_was_already_empty))
                     else {
                         dir.listFiles()?.forEach { it.deleteRecursively() }
-                        Outcome(a.title, Status.DONE, "${size.asBytes()} freed")
+                        Outcome(a.title, Status.DONE, tr(S.freed, size.asBytes()))
                     }
                 }
                 OneClick.CLEAN_JUNK -> {
                     val items = scan?.safeItems.orEmpty()
-                    if (items.isEmpty()) Outcome(a.title, Status.ALREADY, "No junk found")
-                    else cleaner.delete(items).also { it.save("One-click optimization") }.let {
+                    if (items.isEmpty()) Outcome(a.title, Status.ALREADY, tr(S.no_junk_found))
+                    else cleaner.delete(items).also { it.save(tr(S.one_click_optimization)) }.let {
                         Outcome(a.title, if (it.deleted > 0) Status.DONE else Status.FAILED,
-                            "${it.deleted} items, ${it.bytes.asBytes()}" + if (it.failed.isEmpty()) "" else "; ${it.failed.size} skipped")
+                            tr(S.items, it.deleted, it.bytes.asBytes()) + if (it.failed.isEmpty()) "" else tr(S.skipped, it.failed.size))
                     }
                 }
                 OneClick.TRIM_CACHES -> trimCaches()
-                OneClick.TIMEOUT -> if ((SystemControl.read(Knob.TIMEOUT) ?: 0) <= 60) Outcome(a.title, Status.ALREADY, "Already 1 minute or less")
+                OneClick.TIMEOUT -> if ((SystemControl.read(Knob.TIMEOUT) ?: 0) <= 60) Outcome(a.title, Status.ALREADY, tr(S.already_1_minute_or_less))
                     else knob(Knob.TIMEOUT, 60)
                 OneClick.AUTO_BRIGHT -> knob(Knob.AUTO_BRIGHTNESS, 1)
-                OneClick.ANIMATIONS -> if ((SystemControl.read(Knob.ANIMATION) ?: 100) <= 50) Outcome(a.title, Status.ALREADY, "Already 50% or faster")
+                OneClick.ANIMATIONS -> if ((SystemControl.read(Knob.ANIMATION) ?: 100) <= 50) Outcome(a.title, Status.ALREADY, tr(S.already_50_r_faster))
                     else knob(Knob.ANIMATION, 50)
                 OneClick.BG_SCANS -> {
                     val w = knob(Knob.WIFI_SCAN, 0)
@@ -176,16 +179,16 @@ object Optimizer {
                 }
                 OneClick.RESTRICT -> knob(Knob.RESTRICT_UNUSED, 1)
             }
-        }.getOrElse { Outcome(a.title, Status.FAILED, it.message ?: "Unknown error") }
+        }.getOrElse { Outcome(a.title, Status.FAILED, it.message ?: tr(S.unknown_error)) }
     }
 
     suspend fun trimCaches(): Outcome {
         val title = OneClick.TRIM_CACHES.title
-        if (!Shell.ready) return Outcome(title, Status.NEEDS_ACCESS, "Requires: ${Access.SHELL.title}", Access.SHELL)
+        if (!Shell.ready) return Outcome(title, Status.NEEDS_ACCESS, tr(S.requires, Access.SHELL.title), Access.SHELL)
         val f0 = free()
         val r = Shell.exec("pm", "trim-caches", "999999999999")
         val gained = free() - f0
-        return if (r.ok) Outcome(title, Status.DONE, if (gained > 0) "${gained.asBytes()} freed" else "No measurable gain")
+        return if (r.ok) Outcome(title, Status.DONE, if (gained > 0) tr(S.freed, gained.asBytes()) else tr(S.no_measurable_gain))
             else Outcome(title, Status.FAILED, r.out.take(150))
     }
 }

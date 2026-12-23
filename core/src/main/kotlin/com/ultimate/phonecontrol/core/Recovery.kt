@@ -1,5 +1,6 @@
 package com.ultimate.phonecontrol.core
 
+import com.ultimate.phonecontrol.core.R.string as S
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -15,13 +16,13 @@ object Recovery {
 
     internal fun start() {
         job = Core.scope.launch {
-            val n = runCatching { PresetEngine.recover() }.getOrElse { Errors.log("Recovery", it); 0 }
-            if (n > 0) Notify.show(18, "Settings restored", "$n settings are back to their old value after an interrupted session.", "history")
+            val n = runCatching { PresetEngine.recover() }.getOrElse { Errors.log(tr(S.recovery), it); 0 }
+            if (n > 0) Notify.show(18, tr(S.settings_restored), tr(S.settings_are_back_to_their_old, n), "history")
         }
         Core.scope.launch {
             Shell.state.map { it.rootGranted || it.shizukuGranted }.distinctUntilChanged().filter { it }.collect {
-                val n = runCatching { PresetEngine.retry() }.getOrElse { Errors.log("Recovery", it); 0 }
-                if (n > 0) Notify.show(18, "Settings restored", "$n settings are back to their old value now that Shizuku or root is active.", "history")
+                val n = runCatching { PresetEngine.retry() }.getOrElse { Errors.log(tr(S.recovery), it); 0 }
+                if (n > 0) Notify.show(18, tr(S.settings_restored), tr(S.settings_are_back_to_their_old_2, n), "history")
             }
         }
     }

@@ -1,5 +1,6 @@
 package com.ultimate.phonecontrol.performance
 
+import com.ultimate.phonecontrol.core.R.string as S
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -24,54 +25,54 @@ fun BenchmarkScreen() {
     var pick by remember { mutableStateOf(options.first()) }
     fun go(block: suspend () -> Unit) {
         err = null
-        scope.launch { try { block() } catch (e: CancellationException) { throw e } catch (e: Exception) { err = e.message ?: "Unknown error" } finally { step = null } }
+        scope.launch { try { block() } catch (e: CancellationException) { throw e } catch (e: Exception) { err = e.message ?: tr(S.unknown_error) } finally { step = null } }
     }
-    Page("Benchmark") {
+    Page(tr(S.benchmark)) {
         item {
             NeonCard {
-                Title("Single measurement")
-                Body("Measures processor, memory and storage. Scores can only be compared within this app.", Modifier.padding(vertical = 8.dp))
-                NeonButton("Start measurement", Modifier.fillMaxWidth(), step == null, Icons.Rounded.Timer) { go { step = "Start"; res = Benchmark.run { step = it } } }
+                Title(tr(S.single_measurement))
+                Body(tr(S.measures_processor_memory_and_storage_scores), Modifier.padding(vertical = 8.dp))
+                NeonButton(tr(S.start_measurement), Modifier.fillMaxWidth(), step == null, Icons.Rounded.Timer) { go { step = tr(S.start); res = Benchmark.run { step = it } } }
             }
         }
         item {
             NeonCard {
-                Title("Before and after a preset")
-                Body("Three measurements before and three after applying, about 30 seconds. The preset stays active afterwards; restore it under Presets.", Modifier.padding(vertical = 8.dp))
+                Title(tr(S.before_and_after_a_preset))
+                Body(tr(S.three_measurements_before_and_three_after), Modifier.padding(vertical = 8.dp))
                 Chips(options, pick, { it.name }) { pick = it }
                 Spacer(Modifier.height(8.dp))
-                NeonButton("Compare", Modifier.fillMaxWidth(), step == null, Icons.Rounded.Balance) {
+                NeonButton(tr(S.compare), Modifier.fillMaxWidth(), step == null, Icons.Rounded.Balance) {
                     go {
                         cmp = null
-                        val b = List(3) { i -> Benchmark.run { s -> step = "Before, measurement ${i + 1}: $s" } }
-                        step = "Applying ${pick.name}"
+                        val b = List(3) { i -> Benchmark.run { s -> step = tr(S.before_measurement, i + 1, s) } }
+                        step = tr(S.applying_2, pick.name)
                         applied = PresetEngine.apply(pick)
                         delay(2000) // let the system settle
-                        val a = List(3) { i -> Benchmark.run { s -> step = "After, measurement ${i + 1}: $s" } }
+                        val a = List(3) { i -> Benchmark.run { s -> step = tr(S.after_measurement, i + 1, s) } }
                         cmp = pick.name to Benchmark.compare(b, a)
                     }
                 }
             }
         }
         step?.let { item { Loading(it) } }
-        err?.let { item { NeonCard { Body("Measurement failed: $it", color = Neon.bad) } } }
+        err?.let { item { NeonCard { Body(tr(S.measurement_failed, it), color = Neon.bad) } } }
         cmp?.let { (n, l) ->
             item {
                 NeonCard(glow = true) {
-                    Title("Effect of $n")
+                    Title(tr(S.effect_of, n))
                     l.forEach { RowItem(it.name, "%.1f → %.1f (%+.1f%%). %s".format(it.before, it.after, it.pct, it.verdict.text),
                         when (it.verdict) { Verdict.BETTER -> Icons.Rounded.TrendingUp; Verdict.WORSE -> Icons.Rounded.TrendingDown; else -> Icons.Rounded.DragHandle },
                         when (it.verdict) { Verdict.BETTER -> LocalAccent.current.main; Verdict.WORSE -> Neon.bad; else -> Neon.dim }) }
-                    Body("Applied: ${applied.count { it.status == Status.DONE || it.status == Status.ALREADY }} of ${applied.size} settings. Hz and animations make the device smoother, but not computationally faster.")
+                    Body(tr(S.applied_of_settings_hz_and_animations, applied.count { it.status == Status.DONE || it.status == Status.ALREADY }, applied.size))
                 }
             }
         }
         res?.let { b ->
             item {
                 NeonCard(glow = true) {
-                    KeyValue("CPU, single core", "%.0f points".format(b.single)); KeyValue("CPU, all cores", "%.0f points".format(b.multi))
-                    KeyValue("Memory copy", "%.1f GB/s".format(b.memGbs)); KeyValue("Storage write", "%.0f MB/s".format(b.writeMbs)); KeyValue("Storage read", "%.0f MB/s".format(b.readMbs))
-                    Body("Reads can come out higher because Android keeps files in memory.")
+                    KeyValue(tr(S.cpu_single_core), tr(S.points, b.single)); KeyValue(tr(S.cpu_all_cores), tr(S.points, b.multi))
+                    KeyValue(tr(S.memory_copy), tr(S.gb_s, b.memGbs)); KeyValue(tr(S.storage_write), tr(S.mb_s, b.writeMbs)); KeyValue(tr(S.storage_read), tr(S.mb_s, b.readMbs))
+                    Body(tr(S.reads_can_come_out_higher_because))
                 }
             }
         }

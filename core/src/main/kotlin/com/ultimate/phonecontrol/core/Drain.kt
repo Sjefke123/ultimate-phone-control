@@ -1,5 +1,6 @@
 package com.ultimate.phonecontrol.core
 
+import com.ultimate.phonecontrol.core.R.string as S
 import android.os.Build
 import android.os.PowerManager
 import kotlinx.coroutines.Dispatchers
@@ -77,7 +78,7 @@ object Drain {
     private val alarm = Regex("""^\s+(?:u\d+a\d+|\d+):(\S+) \S+ running, (\d+) wakeups""")
 
     /** App id to estimated mAh since the last full charge. */
-    internal fun parsePower(out: String): Map<Int, Float> = out.lineSequence().dropWhile { "Estimated power use" !in it }.drop(1).takeWhile { it.isNotBlank() }
+    internal fun parsePower(out: String): Map<Int, Float> = out.lineSequence().dropWhile { tr(S.estimated_power_use) !in it }.drop(1).takeWhile { it.isNotBlank() }
         .mapNotNull { power.find(it)?.groupValues }.map { g -> (if (g[2].isNotEmpty()) g[1].toInt() * 100_000 + 10_000 + g[2].toInt() else g[3].toInt()) to g[4].toFloat() }
         .groupBy({ it.first }, { it.second }).mapValues { it.value.sum() }
 
@@ -97,10 +98,10 @@ object Drain {
 
     /** The same restriction as "Restricted" under App info > Battery. The old standby bucket is kept, so this can be undone. */
     suspend fun limit(pkg: String, label: String, on: Boolean): Outcome {
-        val title = if (on) "Restrict $label in the background" else "Allow $label in the background"
-        if (!Shell.ready) return Outcome(title, Status.NEEDS_ACCESS, "Requires: ${Access.SHELL.title}", Access.SHELL)
-        val app = AppsRepo.load().find { it.pkg == pkg } ?: return Outcome(title, Status.FAILED, "App not found")
-        if (on && app.protectedApp) return Outcome(title, Status.UNSUPPORTED, "Essential system app: protected")
+        val title = if (on) tr(S.restrict_in_the_background, label) else tr(S.allow_in_the_background, label)
+        if (!Shell.ready) return Outcome(title, Status.NEEDS_ACCESS, tr(S.requires, Access.SHELL.title), Access.SHELL)
+        val app = AppsRepo.load().find { it.pkg == pkg } ?: return Outcome(title, Status.FAILED, tr(S.app_not_found))
+        if (on && app.protectedApp) return Outcome(title, Status.UNSUPPORTED, tr(S.essential_system_app_protected))
         val list = Core.prefs.get(Prefs.LIMITED)
         val was = list.find { it.substringBefore(':') == pkg }
         if (on && was != null) return Outcome(title, Status.ALREADY)
@@ -110,8 +111,8 @@ object Drain {
         val now = Shell.exec("cmd", "appops", "get", pkg, "RUN_ANY_IN_BACKGROUND").out
         val ok = r.ok && ("ignore" in now) == on
         if (ok) Core.prefs.set(Prefs.LIMITED, if (on) list + "$pkg:$bucket" else list.filterNot { it.substringBefore(':') == pkg }.toSet())
-        val o = if (ok) Outcome(title, Status.DONE) else Outcome(title, Status.FAILED, r.out.lineSequence().firstOrNull().orEmpty().take(160).ifEmpty { "Android kept the old setting" })
-        Core.db.dao().add(Tx(time = System.currentTimeMillis(), source = "Battery use per app", knob = title, oldValue = null, newValue = if (on) 0 else 1, status = o.status.name, detail = o.detail, access = Access.SHELL.title))
+        val o = if (ok) Outcome(title, Status.DONE) else Outcome(title, Status.FAILED, r.out.lineSequence().firstOrNull().orEmpty().take(160).ifEmpty { tr(S.android_kept_the_old_setting) })
+        Core.db.dao().add(Tx(time = System.currentTimeMillis(), source = tr(S.battery_use_per_app), knob = title, oldValue = null, newValue = if (on) 0 else 1, status = o.status.name, detail = o.detail, access = Access.SHELL.title))
         return o
     }
 

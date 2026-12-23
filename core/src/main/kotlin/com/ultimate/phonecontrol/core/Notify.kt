@@ -1,5 +1,6 @@
 package com.ultimate.phonecontrol.core
 
+import com.ultimate.phonecontrol.core.R.string as S
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -12,8 +13,8 @@ object Notify {
 
     fun createChannels(c: Context) {
         c.getSystemService(NotificationManager::class.java).createNotificationChannels(listOf(
-            NotificationChannel(ALERTS, "Warnings and reminders", NotificationManager.IMPORTANCE_DEFAULT),
-            NotificationChannel(SERVICE, "Active services", NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel(ALERTS, tr(S.warnings_and_reminders), NotificationManager.IMPORTANCE_DEFAULT),
+            NotificationChannel(SERVICE, tr(S.active_services), NotificationManager.IMPORTANCE_LOW),
         ))
     }
 

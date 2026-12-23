@@ -1,5 +1,6 @@
 package com.ultimate.phonecontrol.core
 
+import com.ultimate.phonecontrol.core.R.string as S
 import android.net.ConnectivityManager
 import java.net.InetSocketAddress
 import java.net.Socket
@@ -28,7 +29,7 @@ object Frames {
     internal fun pickLayer(list: String, pkg: String): String? {
         val l = list.lineSequence().map { it.trim() }.filter { pkg in it }
             .map { it.removePrefix("RequestedLayerState{").substringBefore(" parentId=").trimEnd('}') }.toList()
-        return l.find { it.startsWith("SurfaceView") && "BLAST" in it } ?: l.find { it.startsWith("SurfaceView") && "Background" !in it } ?: l.lastOrNull { "/" in it }
+        return l.find { it.startsWith("SurfaceView") && "BLAST" in it } ?: l.find { it.startsWith("SurfaceView") && tr(S.background) !in it } ?: l.lastOrNull { "/" in it }
     }
 
     private var layer: String? = null
