@@ -2,6 +2,10 @@
 
 Android app (8.0 and newer) for optimizing, cleaning, gaming and system control. Tuned for the REDMAGIC 11 Air, usable on other devices. No ads, no account, no required root.
 
+**[Download the APK (1.2.0)](https://github.com/Sjefke123/ultimate-phone-control/raw/main/apk/UltimatePhoneControl-1.2.0.apk)**
+
+Tested on Android emulators, not on a REDMAGIC 11 Air. Back up your phone before removing system apps.
+
 ## Install
 
 1. Put the APK on your phone and open it.
