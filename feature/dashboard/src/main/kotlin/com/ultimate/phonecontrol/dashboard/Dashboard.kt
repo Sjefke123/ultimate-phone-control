@@ -27,7 +27,7 @@ fun HomeScreen(hero: @Composable () -> Unit) {
         if (RedMagic.detected) item {
             NeonCard(glow = true, onClick = { nav("redmagic") }) { RowItem(RedMagic.name, "144 Hz, fan and dedicated presets", Icons.Rounded.SportsEsports, Color(0xFFFF4D5E)) }
         }
-        item { NeonCard(onClick = { nav("presets") }) { RowItem(name?.let { "Active: $it" } ?: "Presets", "Performance, battery and daily modes", Icons.Rounded.Tune) } }
+        item { NeonCard(onClick = { nav("presets") }) { RowItem(name?.let { "Active: $it" } ?: "Profiles", "Ultimate Battery Saver, Balanced, Gaming and more", Icons.Rounded.Tune) } }
         val s = snap
         if (s == null) item { Loading("Reading live data") } else {
             item {
@@ -73,6 +73,8 @@ fun MoreScreen() {
                 Link("presets", "Presets", "All modes and custom presets", Icons.Rounded.Tune),
                 Link("performance", "Performance", "RAM, CPU, GPU and startup apps", Icons.Rounded.Speed),
                 Link("battery", "Battery Lab", "Drain, charging and temperature", Icons.Rounded.BatteryChargingFull),
+                Link("savings", "Savings test", "Measure what a profile really saves", Icons.Rounded.Science),
+                Link("drain", "Battery use per app", "Find and restrict the biggest users", Icons.Rounded.BarChart),
                 Link("benchmark", "Benchmark", "Measure CPU, memory and storage", Icons.Rounded.Timer),
             ),
             "System" to listOf(
@@ -86,6 +88,7 @@ fun MoreScreen() {
             "Checks" to listOf(
                 Link("history", "Changes", "Old and new value, revert one by one", Icons.Rounded.History),
                 Link("reports", "Reports", "Earlier optimizations", Icons.Rounded.Assessment),
+                Link("cleanups", "Cleanup reports", "Exactly what was deleted", Icons.Rounded.CleaningServices),
                 Link("diagnostics", "Diagnostics", "Device data and automatic checks", Icons.Rounded.MonitorHeart),
                 Link("hardware", "Hardware test", "Display, touch, sound and sensors", Icons.Rounded.Smartphone),
                 Link("privacy", "Privacy dashboard", "Permissions and trackers per app", Icons.Rounded.PrivacyTip),

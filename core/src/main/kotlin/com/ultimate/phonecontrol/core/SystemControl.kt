@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.app.UiModeManager
 import android.content.ContentResolver
 import android.content.Context
+import android.content.pm.PackageManager
 import android.hardware.display.DisplayManager
 import android.media.AudioManager
 import android.os.Build
@@ -13,9 +14,6 @@ import android.provider.Settings
 import android.view.Display
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -45,7 +43,12 @@ enum class Knob(val label: String, val access: Access?, val range: List<Int> = l
     BLUETOOTH("Bluetooth", Access.SHELL),
     FAN("Fan", Access.SHELL, listOf(0, 1, 2, 3, 4, 5)),
     FIXED_PERFORMANCE("Fixed performance mode", Access.SHELL),
-    RESTRICT_UNUSED("Restrict unused apps", Access.SHELL);
+    RESTRICT_UNUSED("Restrict unused apps", Access.SHELL),
+    FAST_DOZE("Deep sleep sooner", Access.SECURE),
+    SAVER_BOOST("Stronger battery saver", Access.SECURE),
+    NOTIF_WAKE("Wake display for notifications", Access.SECURE),
+    DATA_SAVER("Data saver", Access.SHELL),
+    MOBILE_5G("5G", Access.SHELL);
 
     fun format(v: Int): String = when (this) {
         FAN -> if (v == 0) "Off" else "Level $v of 5"
@@ -80,6 +83,12 @@ object SystemControl {
         Knob.EXTRA_DIM -> if (Build.VERSION.SDK_INT < 31) "Requires Android 12 or newer" else null
         Knob.DARK -> if (Build.VERSION.SDK_INT < 29) "Requires Android 10 or newer" else null
         Knob.ADAPTIVE_BATTERY, Knob.RESTRICT_UNUSED -> if (Build.VERSION.SDK_INT < 28) "Requires Android 9 or newer" else null
+        Knob.SAVER_BOOST -> if (Build.VERSION.SDK_INT < 29) "Requires Android 10 or newer" else null
+        Knob.MOBILE_5G -> when {
+            Build.VERSION.SDK_INT < 31 -> "Requires Android 12 or newer"
+            !c.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY) -> "This device has no mobile network"
+            else -> null
+        }
         Knob.FIXED_PERFORMANCE -> if (Build.VERSION.SDK_INT < 30) "Requires Android 11 or newer" else null
         else -> null
     }
@@ -113,6 +122,11 @@ object SystemControl {
                 Knob.FAN -> RedMagic.fanLevel()
                 Knob.FIXED_PERFORMANCE -> null
                 Knob.RESTRICT_UNUSED -> if (Core.prefs.get(Prefs.RESTRICTED).isEmpty()) 0 else 1
+                Knob.FAST_DOZE -> tuned("device_idle_constants", DOZE)
+                Knob.SAVER_BOOST -> tuned("battery_saver_constants", saverPolicy)
+                Knob.DATA_SAVER -> if (!Shell.ready) null else Shell.exec("cmd", "netpolicy", "get", "restrict-background").out.let {
+                    if ("enabled" in it) 1 else if ("disabled" in it) 0 else null }
+                Knob.MOBILE_5G -> networkMask()?.let { if (it and NR != 0L) 1 else 0 }
                 else -> stored(k)?.let { (table, key) -> get(table, key) }
             }
         }.getOrNull()
@@ -126,10 +140,59 @@ object SystemControl {
         Knob.MOBILE_ALWAYS_ON -> "global" to "mobile_data_always_on"
         Knob.AOD -> "secure" to "doze_always_on"
         Knob.PICKUP -> "secure" to "doze_pulse_on_pick_up"
+        Knob.NOTIF_WAKE -> "secure" to "doze_enabled"
         Knob.EXTRA_DIM -> "secure" to "reduce_bright_colors_activated"
         Knob.LOCATION -> "secure" to "location_mode"
         Knob.BLUETOOTH -> "global" to "bluetooth_on"
         else -> null
+    }
+
+    /**
+     * Android's own Doze timing keys. Standard is 30 minutes without use plus 30 minutes without motion; this is 5 minutes after the display goes off.
+     * Calls, alarms and high-priority messages still come through.
+     */
+    private const val DOZE = "light_after_inactive_to=60000,inactive_to=300000,sensing_to=0,locating_to=0,motion_inactive_to=0,idle_after_inactive_to=0"
+
+    /**
+     * Android's own battery saver policy keys; they only take effect while battery saver is on. The first four differ from standard Android,
+     * the rest is standard but switched off by some manufacturers. The names changed in Android 12.
+     */
+    private val saverPolicy: String get() = if (Build.VERSION.SDK_INT >= 31)
+        "enable_brightness_adjustment=true,adjust_brightness_factor=0.7,disable_vibration=true,disable_animation=true,soundtrigger_mode=2,enable_datasaver=true," +
+            "enable_quick_doze=true,force_all_apps_standby=true,force_background_check=true,disable_optional_sensors=true,disable_launch_boost=true,disable_aod=true"
+        else "adjust_brightness_disabled=false,adjust_brightness_factor=0.7,vibration_disabled=true,animation_disabled=true,soundtrigger_disabled=true,datasaver_disabled=false," +
+            "quick_doze_enabled=true,force_all_apps_standby=true,force_background_check=true,optional_sensors_disabled=true,launch_boost_disabled=true,aod_disabled=true"
+
+    /** 1 = our values, 0 = factory values, null = the manufacturer uses its own values, which are left alone. */
+    private fun tuned(key: String, ours: String): Int? = when (Settings.Global.getString(cr, key)) { null, "", "null" -> 0; ours -> 1; else -> null }
+
+    private suspend fun tune(key: String, ours: String, on: Boolean): Boolean {
+        if (tuned(key, ours) == null) error("The manufacturer already uses its own values here; they were left alone")
+        return put("global", key, if (on) ours else null)
+    }
+
+    /** Network types as Android prints them, in bit order. */
+    private val networkNames = listOf("GPRS", "EDGE", "UMTS", "CDMA", "CDMA - EvDo rev. 0", "CDMA - EvDo rev. A", "CDMA - 1xRTT", "HSDPA", "HSUPA", "HSPA", "iDEN",
+        "CDMA - EvDo rev. B", "LTE", "CDMA - eHRPD", "HSPA+", "GSM", "TD_SCDMA", "IWLAN", "LTE_CA", "NR")
+    private const val NR = 1L shl 19
+
+    /** Null if any name is unknown: then nothing is written, so no network type can get lost. */
+    internal fun parseNetworks(out: String): Long? {
+        val names = out.trim().lineSequence().lastOrNull().orEmpty().split('|').map { it.trim() }.filter { it.isNotEmpty() }
+        if (names.isEmpty()) return null
+        return names.fold(0L) { m, n -> val i = networkNames.indexOf(n); if (i < 0) return null; m or (1L shl i) }
+    }
+
+    private suspend fun networkMask(): Long? =
+        if (!Shell.ready) null else Shell.exec("cmd", "phone", "get-allowed-network-types-for-users").takeIf { it.ok }?.let { parseNetworks(it.out) }
+
+    /** Only switches the 5G bit; every other allowed network type stays as it is. */
+    private suspend fun setNr(on: Boolean): Boolean {
+        val now = networkMask() ?: error("This device does not let apps read the allowed network types")
+        val want = if (on) now or NR else now and NR.inv()
+        if (want == 0L) error("5G is the only allowed network type, so it stays on")
+        Shell.exec("cmd", "phone", "set-allowed-network-types-for-users", want.toString(2))
+        return networkMask() == want
     }
 
     private suspend fun get(table: String, key: String): Int {
@@ -157,6 +220,8 @@ object SystemControl {
     suspend fun apply(k: Knob, v: Int): Outcome = withContext(Dispatchers.IO) {
         val label = "${k.label}: ${k.format(v)}"
         unsupported(k)?.let { return@withContext Outcome(label, Status.UNSUPPORTED, it) }
+        if (k == Knob.RESTRICT_UNUSED && v == 1 && Access.USAGE.granted() && Access.SHELL.granted() && unusedApps().isEmpty())
+            return@withContext Outcome(label, Status.ALREADY, "No unused apps found")
         val before = read(k)
         if (before != null && same(k, before, v)) return@withContext Outcome(label, Status.ALREADY, "Already set")
         // Vibrate to sound is allowed without extra access; only silent affects Do Not Disturb.
@@ -169,7 +234,7 @@ object SystemControl {
         repeat(if (k == Knob.BLUETOOTH) 25 else 8) { if (now != null && !same(k, now!!, v)) { delay(150); now = read(k) } }
         when {
             now == null || same(k, now!!, v) -> Outcome(label, Status.DONE, before?.let { "Was: ${k.format(it)}" } ?: "")
-            k == Knob.BATTERY_SAVER && v == 1 -> Outcome(label, Status.FAILED, "Android does not turn this on while charging")
+            k == Knob.BATTERY_SAVER && v == 1 -> Outcome(label, Status.FAILED, "Android does not allow this while charging. Unplug the charger and apply again.")
             else -> Outcome(label, Status.FAILED, "The device kept the old value (${k.format(now!!)})")
         }
     }
@@ -183,7 +248,7 @@ object SystemControl {
         if (now == null || same(k, now!!, v)) null else "The device stayed at ${k.format(now!!)}"
     }
 
-    private fun same(k: Knob, a: Int, b: Int) = when {
+    internal fun same(k: Knob, a: Int, b: Int) = when {
         k == Knob.BRIGHTNESS -> abs(a - b) <= 1
         k == Knob.SAVER_TRIGGER -> maxOf(a, 0) == maxOf(b, 0)
         else -> a == b
@@ -222,6 +287,10 @@ object SystemControl {
         }
         Knob.FIXED_PERFORMANCE -> Shell.exec("cmd", "power", "set-fixed-performance-mode-enabled", if (v == 1) "true" else "false").ok
         Knob.RESTRICT_UNUSED -> restrictUnused(v == 1)
+        Knob.FAST_DOZE -> tune("device_idle_constants", DOZE, v == 1)
+        Knob.SAVER_BOOST -> tune("battery_saver_constants", saverPolicy, v == 1)
+        Knob.DATA_SAVER -> Shell.exec("cmd", "netpolicy", "set", "restrict-background", if (v == 1) "true" else "false").ok
+        Knob.MOBILE_5G -> setNr(v == 1)
         else -> stored(k)!!.let { (t, key) -> put(t, key, if (v == UNSET) null else "$v") }
     }
 
@@ -234,12 +303,13 @@ object SystemControl {
         return true
     }
 
+    private suspend fun unusedApps() = AppsRepo.load().filter { it.unused && !it.protectedApp }.map { it.pkg }.toSet()
+
     private suspend fun restrictUnused(on: Boolean): Boolean {
         val bucket = if (!on) "rare" else if (Build.VERSION.SDK_INT >= 30) "restricted" else "rare"
-        val targets = if (on) AppsRepo.load().filter { it.unused && !it.protectedApp }.map { it.pkg }.toSet()
+        val targets = if (on) unusedApps()
             else Core.prefs.get(Prefs.RESTRICTED)
         if (on && !Access.USAGE.granted()) error("Also requires usage access to recognize unused apps")
-        if (on && targets.isEmpty()) error("No unused apps found to restrict")
         val done = targets.filter { Shell.exec("am", "set-standby-bucket", it, bucket).ok }.toSet()
         Core.prefs.set(Prefs.RESTRICTED, if (on) done else emptySet())
         return !on || done.isNotEmpty()
@@ -248,62 +318,4 @@ object SystemControl {
     suspend fun setFontScale(scale: Float): Boolean = withContext(Dispatchers.IO) {
         runCatching { Settings.System.putFloat(cr, Settings.System.FONT_SCALE, scale) }.getOrDefault(false)
     }
-}
-
-/** Applies changes as transactions and keeps the original values, so everything can be reverted. */
-object PresetEngine {
-    private val lock = Mutex()
-
-    private suspend fun change(k: Knob, v: Int, source: String, track: Boolean = true): Outcome {
-        val before = SystemControl.read(k) ?: if (k == Knob.FIXED_PERFORMANCE) 0 else null
-        var r = SystemControl.apply(k, v)
-        if (r.status == Status.FAILED && before != null) {
-            // Failed but possibly half applied: automatically put the old value back.
-            val now = SystemControl.read(k)
-            if (now != null && now != before) {
-                val back = SystemControl.rewrite(k, before) == null
-                r = r.copy(detail = r.detail + if (back) "; old value restored automatically" else "; restore failed, please check this yourself")
-            }
-        }
-        if (track && r.status == Status.DONE && before != null) {
-            val base = decodeKnobs(Core.prefs.get(Prefs.BASELINE)).toMutableMap()
-            if (base.putIfAbsent(k, before) == null) Core.prefs.set(Prefs.BASELINE, encodeKnobs(base))
-        }
-        if (r.status != Status.ALREADY)
-            Core.db.dao().add(Tx(time = System.currentTimeMillis(), source = source, knob = k.name, oldValue = before, newValue = v,
-                status = r.status.name, detail = r.detail, access = k.access?.title ?: "None"))
-        return r
-    }
-
-    suspend fun apply(p: Preset): List<Outcome> = lock.withLock {
-        val results = p.relevant().map { (k, v) -> change(k, v, p.name) }
-        if (results.any { it.status == Status.DONE || it.status == Status.ALREADY }) Core.prefs.set(Prefs.ACTIVE_PRESET, p.id)
-        Core.db.dao().trimTx()
-        results
-    }
-
-    suspend fun applyOne(k: Knob, v: Int, source: String = "Manual"): Outcome = lock.withLock { change(k, v, source) }
-
-    /** Reverts exactly one earlier change. */
-    suspend fun revert(t: Tx): Outcome = lock.withLock {
-        val k = Knob.entries.find { it.name == t.knob }
-        val old = t.oldValue
-        if (k == null || old == null) return@withLock Outcome(t.knob, Status.UNSUPPORTED, "The old value is unknown")
-        val r = change(k, old, "Revert")
-        if (r.status == Status.DONE || r.status == Status.ALREADY) Core.db.dao().markReverted(t.id)
-        r
-    }
-
-    suspend fun restore(): List<Outcome> = lock.withLock {
-        val base = decodeKnobs(Core.prefs.get(Prefs.BASELINE))
-        // Only set manual brightness after the automatic mode is restored.
-        val results = base.entries.sortedBy { it.key == Knob.BRIGHTNESS }.map { (k, v) -> k to change(k, v, "Restore", track = false) }
-        val left = results.filter { it.second.status == Status.FAILED || it.second.status == Status.NEEDS_ACCESS }.map { it.first }
-        Core.prefs.set(Prefs.BASELINE, encodeKnobs(base.filterKeys { it in left }))
-        Core.prefs.set(Prefs.ACTIVE_PRESET, "")
-        results.map { it.second }
-    }
-
-    suspend fun find(id: String): Preset? = Presets.all.find { it.id == id }
-        ?: Core.db.dao().presets().first().mapNotNull { runCatching { Preset.fromJson(it.json) }.getOrNull() }.find { it.id == id }
 }

@@ -14,9 +14,9 @@ object Core {
     lateinit var app: Context
         private set
     /** For actions the user started: they finish even when the dialog or screen closes. */
-    val actions = CoroutineScope(SupervisorJob() + Dispatchers.Main + CoroutineExceptionHandler { _, e -> android.util.Log.e("UPC", "Action failed", e) })
+    val actions = CoroutineScope(SupervisorJob() + Dispatchers.Main + CoroutineExceptionHandler { _, e -> Log.e("UPC", "Action failed", e); Errors.log("Action", e) })
     val scope = CoroutineScope(
-        SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, e -> Log.e("UPC", "Background task failed", e) },
+        SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, e -> Log.e("UPC", "Background task failed", e); Errors.log("Background task", e) },
     )
     val db: AppDb by lazy { AppDb.create(app) }
     val prefs: Prefs by lazy { Prefs(app) }
@@ -25,6 +25,7 @@ object Core {
         app = context.applicationContext
         Shell.init()
         Notify.createChannels(app)
+        Recovery.start()
     }
 }
 
@@ -47,8 +48,8 @@ fun Long.asDuration(): String {
     val d = m / 1440
     val h = m / 60 % 24
     return when {
-        d > 0 -> "${d}d ${h}u"
-        h > 0 -> "${h}u ${m % 60}m"
+        d > 0 -> "${d}d ${h}h"
+        h > 0 -> "${h}h ${m % 60}m"
         else -> "${m}m"
     }
 }

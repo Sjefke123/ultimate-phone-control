@@ -3,9 +3,14 @@ package com.ultimate.phonecontrol.core
 import com.ultimate.phonecontrol.core.Knob.*
 import org.json.JSONObject
 
-enum class PresetGroup(val title: String) { REDMAGIC("REDMAGIC"), PERFORMANCE("Performance"), BATTERY("Battery"), DAILY("Daily"), CUSTOM("Custom") }
+enum class PresetGroup(val title: String) { PROFILE("Profiles"), REDMAGIC("REDMAGIC"), PERFORMANCE("Performance"), BATTERY("Battery"), DAILY("Daily"), CUSTOM("Custom") }
 
-data class Preset(val id: String, val name: String, val desc: String, val group: PresetGroup, val values: Map<Knob, Int>) {
+data class Preset(val id: String, val name: String, val desc: String, val group: PresetGroup, val values: Map<Knob, Int>,
+    /** What the user gives up. */
+    val cost: String = "") {
+    /** Battery first: never raises a value the user already had lower. */
+    val saves get() = group == PresetGroup.BATTERY || id in setOf("p_ultra", "p_saver", "rm_maxbat")
+
     /** Without the fan on devices that have none. */
     fun relevant(): Map<Knob, Int> = if (RedMagic.detected) values else values - FAN
 
@@ -34,6 +39,29 @@ object Presets {
 
     private fun red(id: String, name: String, desc: String, vararg v: Pair<Knob, Int>) = Preset(id, name, desc, PresetGroup.REDMAGIC, mapOf(*v))
 
+    /** The five main profiles. Everything else is a variation for a specific situation. */
+    val profiles = listOf(
+        Preset("p_ultra", "Ultimate Battery Saver", "Longest battery life. Display, radios and background apps all go to the lowest setting Android allows.", PresetGroup.PROFILE, mapOf(
+            BATTERY_SAVER to 1, SAVER_BOOST to 1, FAST_DOZE to 1, DATA_SAVER to 1, MOBILE_5G to 0, REFRESH to 60, DARK to 2, AUTO_BRIGHTNESS to 0, BRIGHTNESS to 15,
+            TIMEOUT to 15, ANIMATION to 0, AOD to 0, PICKUP to 0, NOTIF_WAKE to 0, HAPTIC to 0, SYNC to 0, WIFI_SCAN to 0, BLE_SCAN to 0, MOBILE_ALWAYS_ON to 0,
+            BLUETOOTH to 0, LOCATION to 0, FAN to 0, ADAPTIVE_BATTERY to 1, RESTRICT_UNUSED to 1),
+            "Mail and social apps update only when opened. Bluetooth, location, 5G and vibration are off. Calls, SMS and alarms keep working."),
+        Preset("p_saver", "Battery Saver", "Clearly longer battery life while everything you use stays available.", PresetGroup.PROFILE, mapOf(
+            BATTERY_SAVER to 1, SAVER_BOOST to 1, FAST_DOZE to 1, REFRESH to 60, DARK to 2, AUTO_BRIGHTNESS to 0, BRIGHTNESS to 25, TIMEOUT to 30, AOD to 0, PICKUP to 0,
+            WIFI_SCAN to 0, BLE_SCAN to 0, MOBILE_ALWAYS_ON to 0, FAN to 0, ADAPTIVE_BATTERY to 1),
+            "The display is dimmer and 60 Hz, and some notifications arrive later. Sync, Bluetooth, location and 5G stay on."),
+        Preset("p_balanced", "Balanced", "For every day: smooth, without waste in the background.", PresetGroup.PROFILE, mapOf(
+            BATTERY_SAVER to 0, SAVER_TRIGGER to 20, ADAPTIVE_BATTERY to 1, REFRESH to 120, AUTO_BRIGHTNESS to 1, TIMEOUT to 60, ANIMATION to 100, SYNC to 1, DND to 0,
+            WIFI_SCAN to 0, BLE_SCAN to 0, FAN to 0),
+            "Nothing noticeable. Android switches battery saver on by itself at 20%."),
+        Preset("p_gaming", "Gaming", "Smooth and uninterrupted: highest refresh rate, cooling and no notifications.", PresetGroup.PROFILE, mapOf(
+            BATTERY_SAVER to 0, REFRESH to 999, FAN to 4, DND to 1, AUTO_BRIGHTNESS to 0, BRIGHTNESS to 75, TIMEOUT to 1800, SYNC to 0, WIFI_SCAN to 0, BLE_SCAN to 0, HAPTIC to 0),
+            "Uses more battery. Only priority notifications come through. Mail does not sync."),
+        Preset("p_performance", "Performance", "Everything at maximum; battery life does not count.", PresetGroup.PROFILE, mapOf(
+            BATTERY_SAVER to 0, SAVER_TRIGGER to 0, ADAPTIVE_BATTERY to 0, FAST_DOZE to 0, REFRESH to 999, FAN to 5, AUTO_BRIGHTNESS to 0, BRIGHTNESS to 100, ANIMATION to 50, TIMEOUT to 600),
+            "Highest battery use and heat. Processor speed itself is controlled by Android and cannot be raised by an app."),
+    )
+
     /** Tuned for the REDMAGIC 11 Air: 144 Hz AMOLED and built-in fan. */
     val redmagic = listOf(
         red("rm_beast", "Beast", "Everything at maximum, battery ignored: fixed 144 Hz, fan at 5, full brightness.",
@@ -49,7 +77,8 @@ object Presets {
             FAN to 5, REFRESH to 60, AUTO_BRIGHTNESS to 0, BRIGHTNESS to 25, SYNC to 0, TIMEOUT to 30),
         red("rm_maxbat", "Max battery", "Saves everything it can: fan off, 60 Hz, dark and no background scanning.",
             FAN to 0, BATTERY_SAVER to 1, REFRESH to 60, DARK to 2, AUTO_BRIGHTNESS to 0, BRIGHTNESS to 15, TIMEOUT to 15, ANIMATION to 0, AOD to 0,
-            PICKUP to 0, SYNC to 0, WIFI_SCAN to 0, BLE_SCAN to 0, MOBILE_ALWAYS_ON to 0, HAPTIC to 0, ADAPTIVE_BATTERY to 1, RESTRICT_UNUSED to 1),
+            PICKUP to 0, SYNC to 0, WIFI_SCAN to 0, BLE_SCAN to 0, MOBILE_ALWAYS_ON to 0, HAPTIC to 0, ADAPTIVE_BATTERY to 1, RESTRICT_UNUSED to 1,
+            SAVER_BOOST to 1, FAST_DOZE to 1, DATA_SAVER to 1, MOBILE_5G to 0, NOTIF_WAKE to 0),
     )
 
     val performance = listOf(
@@ -95,14 +124,14 @@ object Presets {
     val battery = listOf(
         bat("light_saver", "Light saving", "You barely notice it: shorter timeout and automatic brightness.",
             TIMEOUT to 60, AUTO_BRIGHTNESS to 1),
-        bat("saver", "Battery Saver", "Battery saver, 60 Hz, dim display and no background scanning.",
+        bat("saver", "Everyday saver", "Battery saver, 60 Hz, dim display and no background scanning.",
             BATTERY_SAVER to 1, REFRESH to 60, AUTO_BRIGHTNESS to 0, BRIGHTNESS to 25, TIMEOUT to 30, AOD to 0, WIFI_SCAN to 0,
-            BLE_SCAN to 0, MOBILE_ALWAYS_ON to 0, ADAPTIVE_BATTERY to 1),
-        bat("extreme", "Extreme Battery Saver", "Everything on low power, including restricting unused apps.",
+            BLE_SCAN to 0, MOBILE_ALWAYS_ON to 0, ADAPTIVE_BATTERY to 1, SAVER_BOOST to 1),
+        bat("extreme", "Extreme saver", "Everything on low power, including restricting unused apps.",
             BATTERY_SAVER to 1, REFRESH to 60, AUTO_BRIGHTNESS to 0, BRIGHTNESS to 15, TIMEOUT to 15, ANIMATION to 0, DARK to 2,
-            HAPTIC to 0, SYNC to 0, AOD to 0, WIFI_SCAN to 0, BLE_SCAN to 0, RESTRICT_UNUSED to 1),
+            HAPTIC to 0, SYNC to 0, AOD to 0, WIFI_SCAN to 0, BLE_SCAN to 0, RESTRICT_UNUSED to 1, PICKUP to 0, NOTIF_WAKE to 0, MOBILE_ALWAYS_ON to 0, SAVER_BOOST to 1, FAST_DOZE to 1, DATA_SAVER to 1),
         bat("night_bat", "Night saver", "For the night, next to your bed without a charger.",
-            BATTERY_SAVER to 1, DND to 1, SYNC to 0, AOD to 0, AUTO_BRIGHTNESS to 0, BRIGHTNESS to 10, TIMEOUT to 15),
+            BATTERY_SAVER to 1, DND to 1, SYNC to 0, AOD to 0, AUTO_BRIGHTNESS to 0, BRIGHTNESS to 10, TIMEOUT to 15, NOTIF_WAKE to 0, WIFI_SCAN to 0, BLE_SCAN to 0, FAST_DOZE to 1, SAVER_BOOST to 1),
         bat("travel", "On the go", "Saves power, but sound, location and sync keep working.",
             BATTERY_SAVER to 1, TIMEOUT to 30, WIFI_SCAN to 0, BLE_SCAN to 0, REFRESH to 60, SYNC to 1),
         bat("charging", "Charging", "Low display usage, so more power goes to the battery.",
@@ -110,25 +139,29 @@ object Presets {
         bat("amoled", "AMOLED saver", "Dark mode and low brightness: black pixels use almost nothing on OLED.",
             DARK to 2, AUTO_BRIGHTNESS to 0, BRIGHTNESS to 25, AOD to 0, TIMEOUT to 30),
         bat("screen", "Display saver", "Only tackles the display, usually the biggest consumer.",
-            AUTO_BRIGHTNESS to 0, BRIGHTNESS to 25, TIMEOUT to 15, REFRESH to 60, AOD to 0, PICKUP to 0),
-        bat("radio", "Radios at rest", "Stops background scanning and keeping mobile data ready while on Wi-Fi.",
-            WIFI_SCAN to 0, BLE_SCAN to 0, MOBILE_ALWAYS_ON to 0),
+            AUTO_BRIGHTNESS to 0, BRIGHTNESS to 25, TIMEOUT to 15, REFRESH to 60, AOD to 0, PICKUP to 0, NOTIF_WAKE to 0, DARK to 2),
+        bat("radio", "Radios at rest", "Stops background scanning, keeps mobile data asleep while on Wi-Fi and uses 4G instead of 5G.",
+            WIFI_SCAN to 0, BLE_SCAN to 0, MOBILE_ALWAYS_ON to 0, MOBILE_5G to 0),
         bat("standby", "Long standby", "For when the phone will be left unused for a long time.",
-            BATTERY_SAVER to 1, SYNC to 0, AOD to 0, PICKUP to 0, WIFI_SCAN to 0, BLE_SCAN to 0, MOBILE_ALWAYS_ON to 0, ADAPTIVE_BATTERY to 1),
+            BATTERY_SAVER to 1, SYNC to 0, AOD to 0, PICKUP to 0, WIFI_SCAN to 0, BLE_SCAN to 0, MOBILE_ALWAYS_ON to 0, ADAPTIVE_BATTERY to 1, NOTIF_WAKE to 0, SAVER_BOOST to 1, FAST_DOZE to 1, DATA_SAVER to 1),
         bat("background", "Restrict background", "Adaptive battery on and unused apps locked in the background.",
-            BATTERY_SAVER to 1, ADAPTIVE_BATTERY to 1, RESTRICT_UNUSED to 1, SYNC to 0),
+            BATTERY_SAVER to 1, ADAPTIVE_BATTERY to 1, RESTRICT_UNUSED to 1, SYNC to 0, SAVER_BOOST to 1, FAST_DOZE to 1, DATA_SAVER to 1),
         bat("auto30", "Automatic from 30%", "Android turns on battery saver itself below 30%.",
             SAVER_TRIGGER to 30, ADAPTIVE_BATTERY to 1),
         bat("offline", "Offline reading", "Bluetooth, location and sync off; turning on airplane mode yourself saves even more.",
             BLUETOOTH to 0, LOCATION to 0, SYNC to 0, AUTO_BRIGHTNESS to 0, BRIGHTNESS to 25, REFRESH to 60),
         bat("festival", "Day without charger", "Stay reachable for calls and texts, otherwise as little as possible.",
             BATTERY_SAVER to 1, SYNC to 0, BLUETOOTH to 0, LOCATION to 0, AUTO_BRIGHTNESS to 0, BRIGHTNESS to 25, TIMEOUT to 15,
-            REFRESH to 60, AOD to 0, RINGER to 2),
+            REFRESH to 60, AOD to 0, RINGER to 2, SAVER_BOOST to 1, FAST_DOZE to 1, DATA_SAVER to 1, MOBILE_5G to 0, PICKUP to 0),
         bat("emergency", "Emergency reserve", "For the last few percent. Calls keep working.",
             BATTERY_SAVER to 1, AUTO_BRIGHTNESS to 0, BRIGHTNESS to 5, TIMEOUT to 15, ANIMATION to 0, HAPTIC to 0, SYNC to 0, BLUETOOTH to 0,
-            LOCATION to 0, WIFI_SCAN to 0, BLE_SCAN to 0, AOD to 0, PICKUP to 0, DARK to 2, REFRESH to 60),
+            LOCATION to 0, WIFI_SCAN to 0, BLE_SCAN to 0, AOD to 0, PICKUP to 0, DARK to 2, REFRESH to 60, SAVER_BOOST to 1, FAST_DOZE to 1, DATA_SAVER to 1, MOBILE_5G to 0, NOTIF_WAKE to 0, MOBILE_ALWAYS_ON to 0),
         bat("office", "Office day", "Wi-Fi and sync on, vibration off and a low-power display.",
             AUTO_BRIGHTNESS to 1, TIMEOUT to 60, HAPTIC to 0, AOD to 0, MOBILE_ALWAYS_ON to 0, SYNC to 1),
+        bat("sleep", "Deep sleep", "Only changes what happens with the display off: Android enters deep sleep after 5 minutes instead of an hour.",
+            FAST_DOZE to 1, NOTIF_WAKE to 0, PICKUP to 0, AOD to 0, WIFI_SCAN to 0, BLE_SCAN to 0, ADAPTIVE_BATTERY to 1),
+        bat("data", "Data saver", "Background apps use no mobile data and 5G is off. Good with weak reception.",
+            DATA_SAVER to 1, MOBILE_5G to 0, MOBILE_ALWAYS_ON to 0, SYNC to 0),
         bat("gps", "Navigation saver", "Location stays on, everything else goes down.",
             LOCATION to 1, SYNC to 0, REFRESH to 60, WIFI_SCAN to 0, AUTO_BRIGHTNESS to 1, ANIMATION to 50),
     )
@@ -145,5 +178,5 @@ object Presets {
             AUTO_BRIGHTNESS to 0, BRIGHTNESS to 100, HAPTIC to 1, TIMEOUT to 60),
     )
 
-    val all = redmagic + performance + battery + daily
+    val all = profiles + redmagic + performance + battery + daily
 }

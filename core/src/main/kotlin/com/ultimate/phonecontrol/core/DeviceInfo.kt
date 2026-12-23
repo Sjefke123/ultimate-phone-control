@@ -13,13 +13,17 @@ import android.opengl.GLES20
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.os.StatFs
 import android.os.SystemClock
 import android.view.Display
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import java.io.File
@@ -106,6 +110,9 @@ object DeviceInfo {
         return if (dt <= 0) null else (100 - (idle1 - idle0) * 100 / dt).toInt().coerceIn(0, 100)
     }
 
+    fun ramUsedPct(): Int = ActivityManager.MemoryInfo().also { c.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }
+        .let { if (it.totalMem == 0L) 0 else ((it.totalMem - it.availMem) * 100 / it.totalMem).toInt() }
+
     suspend fun snapshot(withLoad: Boolean = true): Snapshot {
         val mi = ActivityManager.MemoryInfo().also { c.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }
         val fs = StatFs(Environment.getDataDirectory().path)
@@ -130,6 +137,19 @@ object DeviceInfo {
             SystemClock.elapsedRealtime(),
             if (Build.VERSION.SDK_INT >= 29) c.getSystemService(PowerManager::class.java).currentThermalStatus else null,
         )
+    }
+
+    /** Event-driven: Android reports every change of the display mode. */
+    fun refreshRate(): Flow<Float> = callbackFlow {
+        val dm = c.getSystemService(DisplayManager::class.java)
+        fun now() { trySend(dm.getDisplay(Display.DEFAULT_DISPLAY)?.refreshRate ?: 0f) }
+        val l = object : DisplayManager.DisplayListener {
+            override fun onDisplayAdded(id: Int) = Unit
+            override fun onDisplayRemoved(id: Int) = Unit
+            override fun onDisplayChanged(id: Int) = now()
+        }
+        dm.registerDisplayListener(l, Handler(Looper.getMainLooper())); now()
+        awaitClose { dm.unregisterDisplayListener(l) }
     }
 
     fun live(everyMs: Long = 2000): Flow<Snapshot> = flow { while (true) { emit(snapshot()); delay(everyMs) } }.flowOn(Dispatchers.IO)

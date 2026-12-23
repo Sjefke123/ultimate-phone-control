@@ -24,7 +24,10 @@ class CoreTest {
     private val now = 1_800_000_000_000L
     private val day = 86_400_000L
 
-    @Before fun setUp() { if (!ready) { Core.init(ApplicationProvider.getApplicationContext<Context>()); ready = true } else Core.init(ApplicationProvider.getApplicationContext()) }
+    @Before fun setUp() {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        if (!androidx.work.WorkManager.isInitialized()) androidx.work.WorkManager.initialize(app, androidx.work.Configuration.Builder().build())
+        if (!ready) { Core.init(ApplicationProvider.getApplicationContext<Context>()); ready = true } else Core.init(ApplicationProvider.getApplicationContext()) }
     companion object { private var ready = false }
 
     private fun f(path: String, text: String = "x", age: Long = 0) = File(tmp.root, path).apply { parentFile!!.mkdirs(); writeText(text); setLastModified(now - age * day) }
@@ -79,14 +82,109 @@ class CoreTest {
         val tx = Core.db.dao().transactions().first().first { it.knob == "SYNC" }
         assertEquals(old, tx.oldValue)
         PresetEngine.restore()
-        assertEquals(old, SystemControl.read(Knob.SYNC)); assertEquals("{}", Core.prefs.get(Prefs.BASELINE))
+        assertEquals(old, SystemControl.read(Knob.SYNC)); assertEquals("{}", Core.prefs.get(Prefs.BASELINE)); assertEquals("[]", Core.prefs.get(Prefs.LAYERS))
+    }
+
+    private fun secure() {
+        org.robolectric.Shadows.shadowOf(Core.app as Application).grantPermissions(android.Manifest.permission.WRITE_SECURE_SETTINGS)
+        val cr = Core.app.contentResolver
+        for (k in listOf("wifi_scan_always_enabled", "ble_scan_always_enabled", "mobile_data_always_on")) Settings.Global.putString(cr, k, "1")
+        Settings.Secure.putString(cr, "doze_always_on", "1")
+        runBlocking { PresetEngine.restore(); Core.prefs.set(Prefs.BASELINE, "{}") }
+        for (k in listOf("wifi_scan_always_enabled", "ble_scan_always_enabled", "mobile_data_always_on")) Settings.Global.putString(cr, k, "1")
+        Settings.Secure.putString(cr, "doze_always_on", "1")
+    }
+    private fun v(k: Knob) = runBlocking { SystemControl.read(k) }
+    private fun p(id: String, vararg v: Pair<Knob, Int>) = Preset(id, id, "", PresetGroup.CUSTOM, mapOf(*v))
+
+    @Test fun `another preset puts back what the previous one changed`() = runBlocking {
+        secure()
+        PresetEngine.apply(p("a", Knob.WIFI_SCAN to 0, Knob.AOD to 0)); assertEquals(0, v(Knob.WIFI_SCAN)); assertEquals(0, v(Knob.AOD))
+        PresetEngine.apply(p("b", Knob.AOD to 0, Knob.BLE_SCAN to 0))
+        assertEquals(1, v(Knob.WIFI_SCAN)); assertEquals(0, v(Knob.AOD)); assertEquals(0, v(Knob.BLE_SCAN))
+        assertEquals(setOf(Knob.AOD, Knob.BLE_SCAN), PresetEngine.changed.first().keys)
+        PresetEngine.restore(); assertEquals(1, v(Knob.AOD)); assertEquals(1, v(Knob.BLE_SCAN)); assertTrue(PresetEngine.changed.first().isEmpty())
+    }
+
+    @Test fun `a game gives back exactly the preset that was active`() = runBlocking {
+        secure()
+        PresetEngine.apply(p("saver", Knob.WIFI_SCAN to 0, Knob.AOD to 0))
+        PresetEngine.push("game:x", p("g", Knob.WIFI_SCAN to 1, Knob.BLE_SCAN to 0))
+        assertEquals(1, v(Knob.WIFI_SCAN)); assertEquals("g", Core.prefs.get(Prefs.ACTIVE_PRESET).ifEmpty { "g" })
+        PresetEngine.pop("game:x")
+        assertEquals(0, v(Knob.WIFI_SCAN)); assertEquals(1, v(Knob.BLE_SCAN)); assertEquals(0, v(Knob.AOD)); assertEquals("saver", Core.prefs.get(Prefs.ACTIVE_PRESET))
+        PresetEngine.restore(); assertEquals(1, v(Knob.WIFI_SCAN)); assertEquals(1, v(Knob.AOD))
+    }
+
+    @Test fun `layers may end in any order`() = runBlocking {
+        secure()
+        PresetEngine.push("auto", p("low", Knob.WIFI_SCAN to 0, Knob.AOD to 0))
+        PresetEngine.push("game:x", p("g", Knob.WIFI_SCAN to 1, Knob.AOD to 1, Knob.BLE_SCAN to 0))
+        PresetEngine.pop("auto") // the game still holds these settings
+        assertEquals(1, v(Knob.WIFI_SCAN)); assertEquals(0, v(Knob.BLE_SCAN))
+        PresetEngine.pop("game:x")
+        assertEquals(1, v(Knob.WIFI_SCAN)); assertEquals(1, v(Knob.AOD)); assertEquals(1, v(Knob.BLE_SCAN)); assertEquals("", Core.prefs.get(Prefs.ACTIVE_PRESET))
+    }
+
+    @Test fun `interrupted change and dead game session are undone after a restart`() = runBlocking {
+        secure()
+        PresetEngine.push("game:x", p("g", Knob.BLE_SCAN to 0))
+        // The process died after the first write of a preset, before the result was stored.
+        Core.prefs.set(Prefs.JOURNAL, """{"source":"x","old":{"WIFI_SCAN":1,"AOD":1}}""")
+        SystemControl.apply(Knob.WIFI_SCAN, 0)
+        assertEquals(2, PresetEngine.recover())
+        assertEquals(1, v(Knob.WIFI_SCAN)); assertEquals(1, v(Knob.BLE_SCAN)); assertEquals("", Core.prefs.get(Prefs.JOURNAL)); assertEquals("[]", Core.prefs.get(Prefs.LAYERS))
+    }
+
+    @Test fun `battery profiles never raise what was already lower`() {
+        val s = Presets.profiles[1]
+        assertEquals(30, PresetEngine.tighten(s, emptyMap(), mapOf(Knob.TIMEOUT to 120, Knob.AUTO_BRIGHTNESS to 1, Knob.BRIGHTNESS to 10))[Knob.TIMEOUT])
+        val t = PresetEngine.tighten(s, emptyMap(), mapOf(Knob.TIMEOUT to 15, Knob.AUTO_BRIGHTNESS to 0, Knob.BRIGHTNESS to 10))
+        assertEquals(15, t[Knob.TIMEOUT]); assertEquals(10, t[Knob.BRIGHTNESS])
+        assertEquals(100, PresetEngine.tighten(Presets.profiles[4], emptyMap(), mapOf(Knob.BRIGHTNESS to 10, Knob.AUTO_BRIGHTNESS to 0))[Knob.BRIGHTNESS])
+    }
+
+    @Test fun `checks are planned only when they can matter`() {
+        fun n(r: Set<RuleType>, level: Int = 80, temp: Float = 30f, charging: Boolean = false, min: Int = 600, owner: String = "", hist: Boolean = false, night: Pair<Int, Int>? = null, due: Int? = null) =
+            Automation.nextCheck(r, level, temp, charging, min, owner, hist, night = night, dueMin = due)
+        assertNull(n(emptySet())); assertNull(n(setOf(RuleType.CHARGE_LIMIT)))
+        assertEquals(90, n(setOf(RuleType.LOW_BATTERY))); assertEquals(15, n(setOf(RuleType.LOW_BATTERY), level = 25)); assertEquals(120, n(setOf(RuleType.LOW_BATTERY), charging = true))
+        assertEquals(720, n(emptySet(), night = 1320 to 420)); assertEquals(30, n(emptySet(), min = 390, night = 1320 to 420)); assertEquals(900, n(emptySet(), min = 420, night = 1320 to 420))
+        assertEquals(30, n(setOf(RuleType.BATTERY_HOT))); assertEquals(15, n(setOf(RuleType.BATTERY_HOT), temp = 38f)); assertEquals(60, n(emptySet(), hist = true)); assertEquals(5000, n(emptySet(), due = 5000))
+        assertEquals(15, Automation.chargeCheck(20, 80, false)); assertEquals(3, Automation.chargeCheck(78, 80, false)); assertEquals(30, Automation.chargeCheck(85, 80, false))
+    }
+
+    @Test fun `drain per profile ignores charging and gaps`() {
+        val h = 3_600_000L
+        fun s(t: Long, l: Int, p: String, c: Boolean = false, u: Long = l * 70_000L) = BatterySample(t * h, l, 30f, -300, c, p, u)
+        val d = Drain.perProfile(listOf(s(1, 90, "a"), s(2, 80, "a"), s(3, 70, "b"), s(4, 68, "b"), s(5, 90, "b", true), s(6, 88, "b"), s(7, 86, ""), s(20, 40, "")))
+        assertEquals(listOf("b", "a"), d.map { it.preset }); assertEquals(2f, d[0].pctPerHour, .01f); assertEquals(10f, d[1].pctPerHour, .01f); assertEquals(700, d[1].mA)
+        assertNull(Drain.saved(DrainRun(500f, 40f, 60), DrainRun(480f, 40f, 60))); assertEquals(30, Drain.saved(DrainRun(500f, 40f, 60), DrainRun(350f, 40f, 60)))
+    }
+
+    @Test fun `reads battery use, wakeups and network types`() {
+        val out = "Battery Usage:\n  Estimated power use (mAh):\n    Capacity: 7000, Computed drain: 90\n    Global\n      screen: 40\n    UID u0a148: 12.5 fg: 3 ( cpu=1 )\n    UID 1000: 4.2 ( cpu=4 )\n\n  UID u0a148: 99"
+        assertEquals(mapOf(10148 to 12.5f, 1000 to 4.2f), Drain.parsePower(out)); assertEquals(mapOf(10085 to 1.5f), Drain.parsePower("Estimated power use (mAh):\n    Uid u0a85: 1.5 ( cpu=1 )"))
+        assertEquals(mapOf("com.a" to 7), Drain.parseWakeups("  u0a1:com.a +1m0s675ms running, 7 wakeups:\n    +54s349ms running, 0 wakeups, 7 alarms: 1000:android"))
+        assertEquals((1L shl 12) or (1L shl 19), SystemControl.parseNetworks("LTE|NR")); assertNull(SystemControl.parseNetworks("LTE|7G")); assertNull(SystemControl.parseNetworks(""))
+    }
+
+    @Test fun `error history hides personal data and stays small`() {
+        Errors.clear(); repeat(60) { Errors.add("T", "open /storage/emulated/0/My/secret.pdf by a@b.nl failed $it") }
+        val l = Errors.list(); assertEquals(40, l.size); assertTrue(l.none { "secret" in it.message || "@" in it.message }); assertTrue(l.first().message.endsWith("59")); Errors.clear()
+    }
+
+    @Test fun `cleanup report lists what was deleted`() = runBlocking {
+        f("x/cache/a", "abc"); val d = Cleaner(tmp.root, now).delete(scan().safeItems); d.save("T")
+        val row = Core.db.dao().cleanups().first().first(); assertTrue(DeleteResult.items(row.json).any { it.first.endsWith("x/cache/a") && it.second == 3L }); assertEquals(d.deleted, row.deleted)
     }
 
     @Test fun `all presets are valid and unique`() {
         assertEquals(Presets.all.size, Presets.all.map { it.id }.toSet().size)
         for (p in Presets.all) for ((k, v) in p.values) assertTrue("${p.id} $k=$v", v in k.range)
-        for (p in Presets.performance + Presets.redmagic.take(4)) assertNotEquals(p.id, 1, p.values[Knob.BATTERY_SAVER])
+        for (p in Presets.performance + Presets.redmagic.take(4) + Presets.profiles.takeLast(2)) assertNotEquals(p.id, 1, p.values[Knob.BATTERY_SAVER])
         assertTrue(Presets.battery.size >= 16)
+        assertEquals(5, Presets.profiles.size); assertTrue(Presets.profiles.all { it.cost.isNotEmpty() }); assertEquals(Presets.all.size, Presets.all.map { it.name }.toSet().size)
     }
 
     @Test fun `import rejects nonsense and impossible values`() = runBlocking {

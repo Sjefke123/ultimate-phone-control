@@ -158,7 +158,7 @@ object Optimizer {
                 OneClick.CLEAN_JUNK -> {
                     val items = scan?.safeItems.orEmpty()
                     if (items.isEmpty()) Outcome(a.title, Status.ALREADY, "No junk found")
-                    else cleaner.delete(items).let {
+                    else cleaner.delete(items).also { it.save("One-click optimization") }.let {
                         Outcome(a.title, if (it.deleted > 0) Status.DONE else Status.FAILED,
                             "${it.deleted} items, ${it.bytes.asBytes()}" + if (it.failed.isEmpty()) "" else "; ${it.failed.size} skipped")
                     }

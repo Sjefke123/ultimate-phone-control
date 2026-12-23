@@ -31,6 +31,7 @@ object Backup {
             }))
             BackupPart.GAMES -> o.put(p.name, JSONArray(dao.games().first().map {
                 JSONObject().put("pkg", it.pkg).put("preset", it.presetId).put("overlay", it.overlay).put("hidden", it.hidden)
+                    .put("brightness", it.brightness).put("timeout", it.timeoutSec).put("dnd", it.dnd).put("ping", it.ping)
             }))
             BackupPart.WALLPAPER -> if (wallpaperFile.exists()) o.put(p.name, Base64.encodeToString(wallpaperFile.readBytes(), Base64.NO_WRAP))
             BackupPart.CLIPS -> o.put(p.name, JSONArray(dao.clips().first().map { JSONObject().put("text", it.text).put("time", it.time).put("pinned", it.pinned) }))
@@ -50,7 +51,8 @@ object Backup {
             val threshold = r.getInt("threshold").let { if (t.options.isEmpty() || it in t.options) it else t.default }
             Rule(t.name, r.getBoolean("enabled"), threshold, r.optString("preset"), r.optInt("start").coerceIn(0, 1439), r.optInt("end").coerceIn(0, 1439))
         }
-        val games = list("GAMES")?.map { GameEntry(it.getString("pkg"), it.getString("preset"), it.getBoolean("overlay"), it.optBoolean("hidden")) }
+        val games = list("GAMES")?.map { GameEntry(it.getString("pkg"), it.getString("preset"), it.getBoolean("overlay"), it.optBoolean("hidden"),
+            it.optInt("brightness", -1).coerceIn(-1, 100), it.optInt("timeout", -1).coerceIn(-1, 1800), it.optInt("dnd", -1).coerceIn(-1, 1), it.optBoolean("ping")) }
         val clips = list("CLIPS")?.map { Clip(text = it.getString("text"), time = it.getLong("time"), pinned = it.optBoolean("pinned")) }
         val wall = o.optString("WALLPAPER").takeIf { it.isNotEmpty() }?.let { Base64.decode(it, Base64.DEFAULT) }
 
@@ -61,7 +63,7 @@ object Backup {
             done += BackupPart.SETTINGS.title
         }
         presets?.let { dao.clearPresets(); it.forEach { p -> dao.put(CustomPreset(p.id, p.toJson().toString())) }; done += BackupPart.PRESETS.title }
-        rules?.let { dao.clearRules(); it.forEach { r -> dao.put(r) }; done += BackupPart.RULES.title }
+        rules?.let { dao.clearRules(); it.forEach { r -> dao.put(r) }; Automation.schedule(Core.app); done += BackupPart.RULES.title }
         games?.let { dao.clearGames(); it.forEach { g -> dao.put(g) }; done += BackupPart.GAMES.title }
         clips?.let { new ->
             val have = dao.clips().first().map { it.text }.toSet()
@@ -93,11 +95,11 @@ object Backup {
 
     suspend fun factoryReset() {
         recovery.writeText(export(BackupPart.entries.toSet() - BackupPart.CLIPS))
-        val baseline = Core.prefs.get(Prefs.BASELINE) // is kept, otherwise reverting is impossible
-        val restricted = Core.prefs.get(Prefs.RESTRICTED)
+        val keep = Prefs.undo.map { it to Core.prefs.get(it) } // otherwise reverting is impossible
         Core.prefs.reset()
-        Core.prefs.set(Prefs.BASELINE, baseline)
-        Core.prefs.set(Prefs.RESTRICTED, restricted)
+        @Suppress("UNCHECKED_CAST")
+        Core.prefs.edit { e -> keep.forEach { (p, v) -> e[(p as Pref<Any>).key] = v as Any } }
         dao.clearPresets(); dao.clearRules(); dao.clearGames()
+        Automation.schedule(Core.app)
     }
 }

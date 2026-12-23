@@ -1,6 +1,8 @@
 package com.ultimate.phonecontrol.core
 
 import android.content.Context
+import androidx.room.AutoMigration
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -12,10 +14,16 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import kotlinx.coroutines.flow.Flow
 
-@Entity data class BatterySample(@PrimaryKey val time: Long, val level: Int, val tempC: Float, val currentMa: Int, val charging: Boolean)
+@Entity data class BatterySample(@PrimaryKey val time: Long, val level: Int, val tempC: Float, val currentMa: Int, val charging: Boolean,
+    @ColumnInfo(defaultValue = "") val profile: String = "", @ColumnInfo(defaultValue = "0") val chargeUah: Long = 0)
+/** What one cleanup really deleted. */
+@Entity data class CleanRow(@PrimaryKey(autoGenerate = true) val id: Long = 0, val time: Long, val source: String, val deleted: Int, val bytes: Long, val failed: Int, val json: String)
 @Entity data class ReportRow(@PrimaryKey(autoGenerate = true) val id: Long = 0, val time: Long, val json: String)
 @Entity data class CustomPreset(@PrimaryKey val id: String, val json: String)
-@Entity data class GameEntry(@PrimaryKey val pkg: String, val presetId: String = "gaming_max", val overlay: Boolean = true, val hidden: Boolean = false)
+@Entity data class GameEntry(@PrimaryKey val pkg: String, val presetId: String = "gaming_max", val overlay: Boolean = true, val hidden: Boolean = false,
+    /** -1 means: whatever the preset or the user has set. */
+    @ColumnInfo(defaultValue = "-1") val brightness: Int = -1, @ColumnInfo(defaultValue = "-1") val timeoutSec: Int = -1, @ColumnInfo(defaultValue = "-1") val dnd: Int = -1,
+    @ColumnInfo(defaultValue = "0") val ping: Boolean = false)
 @Entity data class GameSession(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val pkg: String, val start: Long, val durationMs: Long, val batteryUsed: Int, val maxTempC: Float, val avgFps: Int,
@@ -42,6 +50,10 @@ import kotlinx.coroutines.flow.Flow
     @Query("SELECT * FROM BatterySample WHERE time > :since ORDER BY time") fun samples(since: Long): Flow<List<BatterySample>>
     @Query("DELETE FROM BatterySample WHERE time < :before") suspend fun trimSamples(before: Long)
 
+    @Insert suspend fun add(r: CleanRow): Long
+    @Query("SELECT * FROM CleanRow ORDER BY time DESC LIMIT 50") fun cleanups(): Flow<List<CleanRow>>
+    @Query("DELETE FROM CleanRow") suspend fun clearCleanups()
+
     @Insert suspend fun add(r: ReportRow): Long
     @Query("SELECT * FROM ReportRow ORDER BY time DESC LIMIT 50") fun reports(): Flow<List<ReportRow>>
     @Query("DELETE FROM ReportRow") suspend fun clearReports()
@@ -67,8 +79,9 @@ import kotlinx.coroutines.flow.Flow
 }
 
 @Database(
-    entities = [BatterySample::class, ReportRow::class, CustomPreset::class, GameEntry::class, GameSession::class, Rule::class, Clip::class, Tx::class],
-    version = 1,
+    entities = [BatterySample::class, ReportRow::class, CustomPreset::class, GameEntry::class, GameSession::class, Rule::class, Clip::class, Tx::class,
+        CleanRow::class],
+    version = 2, autoMigrations = [AutoMigration(1, 2)],
 )
 abstract class AppDb : RoomDatabase() {
     abstract fun dao(): UpcDao

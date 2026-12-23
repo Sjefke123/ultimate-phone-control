@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.map
 import java.util.UUID
 
 private fun iconFor(p: Preset) = when (p.group) {
+    PresetGroup.PROFILE -> when (p.id) { "p_ultra" -> Icons.Rounded.BatteryChargingFull; "p_saver" -> Icons.Rounded.BatterySaver; "p_balanced" -> Icons.Rounded.Balance; "p_gaming" -> Icons.Rounded.SportsEsports; else -> Icons.Rounded.Speed }
     PresetGroup.REDMAGIC -> Icons.Rounded.SportsEsports
     PresetGroup.PERFORMANCE -> Icons.Rounded.Speed
     PresetGroup.BATTERY -> Icons.Rounded.BatterySaver
@@ -29,7 +30,8 @@ private fun iconFor(p: Preset) = when (p.group) {
 fun PresetsScreen(start: PresetGroup? = null) {
     val customs by remember { Core.db.dao().presets().map { l -> l.mapNotNull { runCatching { Preset.fromJson(it.json) }.getOrNull() } } }.collectAsStateWithLifecycle(emptyList())
     val active by Core.prefs.flow(Prefs.ACTIVE_PRESET).collectAsStateWithLifecycle("")
-    val baseline by Core.prefs.flow(Prefs.BASELINE).collectAsStateWithLifecycle("{}")
+    val changed by remember { PresetEngine.changed }.collectAsStateWithLifecycle(emptyMap())
+    val apply = rememberPresetApply()
     val scope = Core.actions
     val groups = remember { PresetGroup.entries.filter { it != PresetGroup.REDMAGIC || RedMagic.detected } }
     var tab by remember { mutableStateOf(start ?: groups.first()) }
@@ -44,15 +46,15 @@ fun PresetsScreen(start: PresetGroup? = null) {
     }
     Page("Presets", actions = { IconButton({ edit = Preset("c_" + UUID.randomUUID(), "", "", PresetGroup.CUSTOM, emptyMap()) }) { Icon(Icons.Rounded.Add, "New preset", tint = a.main) } }) {
         item { Chips(groups, tab, { it.title }) { tab = it } }
-        if (decodeKnobs(baseline).isNotEmpty()) item {
+        if (changed.isNotEmpty()) item {
             NeonCard(glow = true) {
                 Title("Revert changes")
-                Body("${decodeKnobs(baseline).size} settings can go back to their old value.", Modifier.padding(vertical = 6.dp))
+                Body("${changed.size} settings can go back to their old value.", Modifier.padding(vertical = 6.dp))
                 GhostButton("Restore", enabled = busy == null) { busy = "restore"; scope.launch { results = "Restored" to PresetEngine.restore(); busy = null } }
             }
         }
         val list = when (tab) {
-            PresetGroup.REDMAGIC -> Presets.redmagic; PresetGroup.PERFORMANCE -> Presets.performance
+            PresetGroup.PROFILE -> Presets.profiles; PresetGroup.REDMAGIC -> Presets.redmagic; PresetGroup.PERFORMANCE -> Presets.performance
             PresetGroup.BATTERY -> Presets.battery; PresetGroup.DAILY -> Presets.daily; PresetGroup.CUSTOM -> customs
         }
         if (list.isEmpty()) item { NeonCard { Body("No custom presets yet. Create one with the plus sign, or copy an existing one.") } }
@@ -63,8 +65,9 @@ fun PresetsScreen(start: PresetGroup? = null) {
                         Icon(if (p.group == PresetGroup.CUSTOM) Icons.Rounded.Edit else Icons.Rounded.ContentCopy, "Edit ${p.name}", tint = Neon.dim)
                     }
                 })
+                if (p.cost.isNotEmpty()) Body(p.cost, Modifier.padding(top = 4.dp), Neon.warn)
                 Text(p.relevant().entries.joinToString(" · ") { "${it.key.label} ${it.key.format(it.value).lowercase()}" }, Modifier.padding(vertical = 8.dp), color = Neon.dim, style = MaterialTheme.typography.bodySmall)
-                NeonButton(if (busy == p.id) "Busy" else "Apply", Modifier.fillMaxWidth(), busy == null) { busy = p.id; scope.launch { results = p.name to PresetEngine.apply(p); busy = null } }
+                NeonButton(if (active == p.id) "Check again" else "Apply", Modifier.fillMaxWidth(), busy == null) { apply(p) }
             }
         }
     }

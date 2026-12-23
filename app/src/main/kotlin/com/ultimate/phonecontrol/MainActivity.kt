@@ -31,9 +31,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -44,16 +49,19 @@ import com.ultimate.phonecontrol.apps.AppDetailScreen
 import com.ultimate.phonecontrol.apps.AppsScreen
 import com.ultimate.phonecontrol.automation.AutomationScreen
 import com.ultimate.phonecontrol.backup.BackupScreen
-import com.ultimate.phonecontrol.battery.BatteryScreen
+import com.ultimate.phonecontrol.battery.*
 import com.ultimate.phonecontrol.cleaner.CleanerScreen
+import com.ultimate.phonecontrol.cleaner.CleanupsScreen
 import com.ultimate.phonecontrol.core.Automation
 import com.ultimate.phonecontrol.core.Core
+import com.ultimate.phonecontrol.core.Errors
 import com.ultimate.phonecontrol.core.Prefs
 import com.ultimate.phonecontrol.core.PresetGroup
 import com.ultimate.phonecontrol.dashboard.HomeScreen
 import com.ultimate.phonecontrol.dashboard.MoreScreen
 import com.ultimate.phonecontrol.design.*
 import com.ultimate.phonecontrol.diagnostics.*
+import com.ultimate.phonecontrol.gaming.GameService
 import com.ultimate.phonecontrol.gaming.GamingScreen
 import com.ultimate.phonecontrol.gaming.LatencyScreen
 import com.ultimate.phonecontrol.optimizer.OptimizeHero
@@ -75,12 +83,18 @@ class App : Application() {
         val old = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
             crash.edit().putInt("n", crash.getInt("n", 0) + 1).commit()
+            runCatching { Errors.log("Crash", e) }
             old?.uncaughtException(t, e)
         }
         Core.init(this)
-        Core.scope.launch { Automation.schedule(this@App); StatusWidget.refresh(this@App) }
+        Automation.widgetInUse = { StatusWidget.inUse(this) }
+        Automation.refreshWidget = { StatusWidget.refresh(this) }
+        Core.scope.launch { Automation.schedule(this@App, now = false) }
     }
 }
+
+/** The animated background rests when nobody touches the display. */
+private const val IDLE_MS = 15_000L
 
 class MainActivity : ComponentActivity() {
     private val route = MutableStateFlow<String?>(null)
@@ -93,7 +107,7 @@ class MainActivity : ComponentActivity() {
         // After two crashes in a row the app starts without animations and custom background.
         val safe = crash.getInt("n", 0) >= 2
         setContent {
-            LaunchedEffect(Unit) { delay(8000); crash.edit().putInt("n", 0).apply() }
+            LaunchedEffect(Unit) { GameService.resume(this@MainActivity); StatusWidget.refresh(this@MainActivity); delay(8000); crash.edit().putInt("n", 0).apply() }
             val bg by Core.prefs.flow(Prefs.BACKGROUND).collectAsStateWithLifecycle("AMOLED")
             val accent by Core.prefs.flow(Prefs.ACCENT).collectAsStateWithLifecycle("EMERALD")
             val motion by Core.prefs.flow(Prefs.MOTION).collectAsStateWithLifecycle(true)
@@ -101,8 +115,10 @@ class MainActivity : ComponentActivity() {
             val go by route.collectAsStateWithLifecycle()
             val saver = remember(rememberResumeTick()) { getSystemService(PowerManager::class.java).isPowerSaveMode }
             UpcTheme(Accent.entries.find { it.name == accent } ?: Accent.EMERALD) {
-                Box(Modifier.fillMaxSize()) {
-                    AnimatedBackdrop(if (safe) Backdrop.MINIMAL else Backdrop.entries.find { it.name == bg } ?: Backdrop.AMOLED, motion && !saver && !safe, wall)
+                var touched by remember { mutableIntStateOf(0) }
+                val idle by produceState(false, touched, go) { value = false; delay(IDLE_MS); value = true }
+                Box(Modifier.fillMaxSize().pointerInput(Unit) { awaitPointerEventScope { while (true) { awaitPointerEvent(PointerEventPass.Initial); if (idle || touched == 0) touched++ } } }) {
+                    AnimatedBackdrop(if (safe) Backdrop.MINIMAL else Backdrop.entries.find { it.name == bg } ?: Backdrop.AMOLED, motion && !saver && !safe && !idle, wall)
                     Root(go) { route.value = null }
                 }
             }
@@ -114,7 +130,7 @@ class MainActivity : ComponentActivity() {
 
 private val tabs = listOf(Triple("home", "Home", Icons.Rounded.Home), Triple("cleaner", "Cleaner", Icons.Rounded.CleaningServices), Triple("apps", "Apps", Icons.Rounded.Apps),
     Triple("gaming", "Gaming", Icons.Rounded.SportsEsports), Triple("more", "All", Icons.Rounded.GridView))
-private val routes = tabs.map { it.first }.toSet() + setOf("result", "reports", "presets", "performance", "redmagic", "benchmark", "latency", "battery", "settings", "automation", "history", "advanced",
+private val routes = tabs.map { it.first }.toSet() + setOf("result", "reports", "presets", "performance", "redmagic", "benchmark", "latency", "battery", "savings", "drain", "cleanups", "settings", "automation", "history", "advanced",
     "permissions", "backup", "themes", "diagnostics", "hardware", "privacy", "network", "files", "screenshots", "clipboard", "qr", "quick")
 
 @Composable
@@ -154,6 +170,8 @@ private fun Root(go: String?, consumed: () -> Unit) {
                 composable("benchmark") { BenchmarkScreen() }
                 composable("latency") { LatencyScreen() }
                 composable("battery") { BatteryScreen() }
+                composable("savings") { SavingsScreen() }
+                composable("drain") { DrainScreen() }
                 composable("settings") { SettingsScreen() }
                 composable("automation") { AutomationScreen() }
                 composable("history") { HistoryScreen() }
@@ -161,7 +179,8 @@ private fun Root(go: String?, consumed: () -> Unit) {
                 composable("permissions") { PermissionsScreen() }
                 composable("backup") { BackupScreen() }
                 composable("themes") { ThemesScreen() }
-                composable("diagnostics") { DiagnosticsScreen() }
+                composable("diagnostics") { val on by GameService.watching.collectAsStateWithLifecycle(); DiagnosticsScreen(on) }
+                composable("cleanups") { CleanupsScreen() }
                 composable("hardware") { HardwareScreen() }
                 composable("privacy") { PrivacyScreen() }
                 composable("network") { NetworkScreen() }

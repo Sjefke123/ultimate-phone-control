@@ -96,7 +96,8 @@ fun RedMagicScreen() {
     var fan by remember { mutableStateOf<Int?>(null) }
     var last by remember { mutableStateOf<List<Outcome>>(emptyList()) }
     var busy by remember { mutableStateOf(false) }
-    val hz by produceState(0f) { while (true) { value = DeviceInfo.snapshot(false).refreshHz; delay(1000) } }
+    val hz by remember { DeviceInfo.refreshRate() }.collectAsStateWithLifecycle(0f)
+    val apply = rememberPresetApply()
     LaunchedEffect(shell, last) { fan = RedMagic.fanLevel() }
     fun run(block: suspend () -> List<Outcome>) { busy = true; scope.launch { last = block(); busy = false } }
     Page("REDMAGIC") {
@@ -112,7 +113,7 @@ fun RedMagicScreen() {
         if (last.isNotEmpty()) item { NeonCard { last.forEach { OutcomeRow(it) } } }
         item { Head("Presets for your device") }
         items(Presets.redmagic, { it.id }) { p ->
-            NeonCard { Title(p.name); Body(p.desc, Modifier.padding(vertical = 6.dp)); NeonButton("Apply", Modifier.fillMaxWidth(), !busy) { run { PresetEngine.apply(p) } } }
+            NeonCard { Title(p.name); Body(p.desc, Modifier.padding(vertical = 6.dp)); NeonButton("Apply", Modifier.fillMaxWidth(), !busy) { apply(p) } }
         }
         item { NeonCard { Title("Fan"); Body("Direct control usually only works with root. Otherwise turn it on in Game Space.", Modifier.padding(vertical = 6.dp)); Chips(Knob.FAN.range, fan, { if (it == 0) "Off" else "$it" }) { v -> run { listOf(PresetEngine.applyOne(Knob.FAN, v)) } } } }
         item { NeonCard { Title("Refresh rate"); Spacer(Modifier.height(6.dp)); Chips(Knob.REFRESH.range, null, { Knob.REFRESH.format(it) }) { v -> run { listOf(PresetEngine.applyOne(Knob.REFRESH, v)) } }; Body("Check Display now to see whether the device follows. REDMAGIC OS can choose its own rate per app.", Modifier.padding(top = 6.dp)) } }

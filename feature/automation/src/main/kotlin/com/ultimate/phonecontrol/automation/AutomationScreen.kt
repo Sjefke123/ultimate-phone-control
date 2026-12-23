@@ -35,7 +35,7 @@ fun AutomationScreen() {
     }
     Page("Automation") {
         listOf(Access.NOTIFICATIONS).filterNot { it.granted() }.forEach { a -> item { AccessCard(a, tick) } }
-        item { NeonCard { Body("Android runs background work every 15 minutes at the earliest and may delay it to save battery."); if (RedMagic.detected) Body("REDMAGIC OS sometimes stops background apps: set this app to Unrestricted under Battery.", Modifier.padding(top = 6.dp)) } }
+        item { NeonCard { Body("The app plans one check at the moment a rule can matter, for example later when the battery is still full, and right after you connect a charger. Android may delay it while the phone sleeps. Without rules nothing runs."); if (RedMagic.detected) Body("REDMAGIC OS sometimes stops background apps: set this app to Unrestricted under Battery.", Modifier.padding(top = 6.dp)) } }
         val map = rows ?: return@Page
         items(RuleType.entries, { it.name }) { t ->
             val r = map.find { it.type == t.name } ?: Rule(t.name, false, t.default, t.preset, 22 * 60, 7 * 60)

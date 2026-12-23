@@ -70,7 +70,8 @@ fun GamingScreen() {
         listOf(Access.USAGE, Access.OVERLAY, Access.DND).filterNot { it.granted() }.forEach { a -> item { AccessCard(a, tick) } }
         item {
             NeonCard {
-                Toggle("Detect games automatically", "Applies the profile when you open a game. Shows a permanent notification and uses some battery.", watching, Access.USAGE.granted() || watching) { if (it) GameService.watch(c) else GameService.stop(c) }
+                Toggle("Detect games automatically", "Applies the profile when you open a game, also after a restart. Shows a permanent notification; does nothing while the display is off.", watching, Access.USAGE.granted() || watching) { on ->
+                    scope.launch { Core.prefs.set(Prefs.GAME_WATCH, on); if (on) GameService.watch(c) else GameService.stop(c) } }
                 val hub = remember { DeviceProfiles.gameHub() }
                 if (hub != null) RowItem("${DeviceProfiles.current.name} Game Space", "Open the official game app", Icons.Rounded.SportsEsports) { c.openFirst(hub) }
                 else if (DeviceProfiles.current.gamePackages.isNotEmpty()) Body("The ${DeviceProfiles.current.name} game app cannot be opened separately. ${DeviceProfiles.current.tips.first()}")
@@ -113,11 +114,23 @@ private fun GameDialog(name: String, e0: GameEntry, close: () -> Unit) {
         dismissButton = { TextButton({ scope.launch { Core.db.dao().put(e.copy(hidden = true)) }; close() }) { Text("Not a game", color = Neon.bad) } },
         text = {
             androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 440.dp)) {
-                item { Toggle("Show overlay", "Fps, temperature, battery and network", e.overlay) { e = e.copy(overlay = it) } }
+                item { Toggle("Show overlay", "Fps, temperature, battery and memory", e.overlay) { e = e.copy(overlay = it) } }
+                item { Toggle("Measure network latency", "One short connection every 30 seconds. Turn off for offline games to save battery.", e.ping) { e = e.copy(ping = it) } }
+                item { Choice("Brightness", listOf(-1, 25, 50, 75, 100), e.brightness, { "$it%" }) { e = e.copy(brightness = it) } }
+                item { Choice("Screen timeout", listOf(-1, 120, 300, 600, 1800), e.timeoutSec, { "${it / 60} min" }) { e = e.copy(timeoutSec = it) } }
+                item { Choice("Do Not Disturb", listOf(-1, 1, 0), e.dnd, { if (it == 1) "On" else "Off" }) { e = e.copy(dnd = it) } }
+                item { Body("These settings go back as soon as the game closes, also after a crash or restart.", Modifier.padding(vertical = 8.dp)) }
+                item { Title("Preset while playing") }
                 item { RowItem("No preset", trailing = { RadioButton(e.presetId.isEmpty(), null) }) { e = e.copy(presetId = "") } }
-                items((if (RedMagic.detected) Presets.redmagic else emptyList<Preset>()) + Presets.performance, { it.id }) { p -> RowItem(p.name, trailing = { RadioButton(e.presetId == p.id, null) }) { e = e.copy(presetId = p.id) } }
+                items(listOf(Presets.profiles[3]) + (if (RedMagic.detected) Presets.redmagic else emptyList<Preset>()) + Presets.performance, { it.id }) { p -> RowItem(p.name, trailing = { RadioButton(e.presetId == p.id, null) }) { e = e.copy(presetId = p.id) } }
             }
         })
+}
+
+@Composable
+private fun Choice(title: String, options: List<Int>, value: Int, label: (Int) -> String, pick: (Int) -> Unit) = Column(Modifier.padding(vertical = 6.dp)) {
+    Text(title, color = Neon.text)
+    Chips(options, value, { if (it < 0) "From preset" else label(it) }, pick)
 }
 
 @OptIn(ExperimentalComposeUiApi::class)

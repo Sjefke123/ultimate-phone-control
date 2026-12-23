@@ -3,8 +3,10 @@ package com.ultimate.phonecontrol.gaming
 import android.app.Notification
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.graphics.Color
 import android.graphics.PixelFormat
@@ -12,6 +14,8 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.WindowManager
@@ -31,19 +35,29 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 data class LiveSession(
     val pkg: String, val start: Long, val fps: FrameStats? = null, val tempC: Float = 0f, val ramPct: Int = 0, val level: Int = 0, val pingMs: Float? = null,
 )
 
-/** Measures during a game. On standby it only checks which app is in the foreground. */
+/**
+ * Measures during a game. Works as little as possible: nothing at all while the display is off, a short check every few seconds while waiting for a game,
+ * and once per second only if the overlay is visible.
+ */
 class GameService : Service() {
     companion object {
+        private const val AWAY = 30_000L
         val live = MutableStateFlow<LiveSession?>(null)
         val watching = MutableStateFlow(false)
         private const val STOP = "stop"
         fun play(c: Context, pkg: String) = ContextCompat.startForegroundService(c, Intent(c, GameService::class.java).putExtra("pkg", pkg))
         fun watch(c: Context) = ContextCompat.startForegroundService(c, Intent(c, GameService::class.java).putExtra("watch", true))
+        /** After a restart or update: only if the user turned detection on and usage access still exists. */
+        suspend fun resume(c: Context) {
+            if (!watching.value && Core.prefs.get(Prefs.GAME_WATCH) && Access.USAGE.granted())
+                runCatching { watch(c) }.onFailure { Errors.log("Game detection", it) }
+        }
         fun stop(c: Context) { c.stopService(Intent(c, GameService::class.java)) }
     }
 
@@ -60,12 +74,11 @@ class GameService : Service() {
     private var startLevel = 0
     private var maxTemp = 0f
     private var maxRam = 0
-    private var applied = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(i: Intent?, flags: Int, startId: Int): Int {
-        if (i?.action == STOP) { stopSelf(); return START_NOT_STICKY }
+        if (i?.action == STOP) { Core.scope.launch { Core.prefs.set(Prefs.GAME_WATCH, false) }; stopSelf(); return START_NOT_STICKY }
         ServiceCompat.startForeground(this, 1, note("Gaming Hub is active"),
             if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0)
         i?.getStringExtra("pkg")?.let { requested = it }
@@ -80,31 +93,49 @@ class GameService : Service() {
             .setContentText(text).setOngoing(true).setContentIntent(Notify.open(this, "gaming")).addAction(0, "Stop", stop).build()
     }
 
+    private val screenOn = MutableStateFlow(true)
+    private val screen = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) { screenOn.value = i.action != Intent.ACTION_SCREEN_OFF }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        screenOn.value = getSystemService(PowerManager::class.java).isInteractive
+        ContextCompat.registerReceiver(this, screen, IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_SCREEN_OFF) }, ContextCompat.RECEIVER_NOT_EXPORTED)
+    }
+
     private suspend fun loop() {
-        var tick = 0
         var awaySince = 0L
-        val power = getSystemService(android.os.PowerManager::class.java)
+        val power = getSystemService(PowerManager::class.java)
         while (scope.isActive) {
             val s = live.value
             if (s == null) {
+                screenOn.first { it || requested != null } // no polling at all while the display is off
                 val req = requested
                 val found = req ?: if (watch) detect() else null
                 requested = null
-                if (found != null) { begin(found, launched = req != null); awaySince = 0L }
+                if (found != null) { begin(found); awaySince = 0L; if (req != null) delay(1500) }
                 else if (!watch) { stopSelf(); return }
-                else { delay(if (power.isInteractive) 4000 else 20_000); continue }
-            } else {
-                measure(s, tick++)
-                // A session ends when another app is in front, or the screen is off, for more than 30 seconds.
-                val fg = lastForeground(s.start)
-                val away = !power.isInteractive || (fg != null && fg != s.pkg && fg != packageName)
-                val now = System.currentTimeMillis()
-                awaySince = if (!away) 0L else if (awaySince == 0L) now else awaySince
-                if (away && now - awaySince > 30_000) { end(); if (!watch) { stopSelf(); return } }
+                else delay(if (power.isPowerSaveMode) 10_000 else 5000)
+                continue
             }
-            delay(1000)
+            // A session ends when another app is in front, or the display is off, for more than 30 seconds.
+            if (!screenOn.value) {
+                if (withTimeoutOrNull(AWAY) { screenOn.first { it } } == null) { finish(); if (!watch) { stopSelf(); return } }
+                continue
+            }
+            measure(s)
+            val now = SystemClock.elapsedRealtime()
+            if (now - lastCheck >= 3000) {
+                lastCheck = now
+                val fg = lastForeground(s.start)
+                awaySince = if (fg == null || fg == s.pkg || fg == packageName) 0L else if (awaySince == 0L) now else awaySince
+                if (awaySince > 0 && now - awaySince > AWAY) { awaySince = 0L; finish(); if (!watch) { stopSelf(); return } }
+            }
+            delay(if (overlay != null) 1000 else 4000)
         }
     }
+    private var lastCheck = 0L
 
     private var fgCache: String? = null
     private fun lastForeground(since: Long): String? {
@@ -120,38 +151,50 @@ class GameService : Service() {
         return fg.takeIf { ai.category == android.content.pm.ApplicationInfo.CATEGORY_GAME }
     }
 
-    private suspend fun begin(pkg: String, launched: Boolean) {
+    private suspend fun begin(pkg: String) {
         val e = Core.db.dao().games().first().find { it.pkg == pkg } ?: GameEntry(pkg)
-        frames.clear(); ftimes.clear(); pings.clear(); maxTemp = 0f; maxRam = 0
-        fgCache = pkg
+        frames.clear(); ftimes.clear(); pings.clear(); maxTemp = 0f; maxRam = 0; lastPing = 0L
+        fgCache = pkg; ping = e.ping
         startLevel = DeviceInfo.battery().level
-        applied = false
-        if (e.presetId.isNotEmpty()) PresetEngine.find(e.presetId)?.let { PresetEngine.apply(it); applied = true }
+        val extra = buildMap {
+            if (e.dnd >= 0) put(Knob.DND, e.dnd)
+            if (e.brightness > 0) { put(Knob.AUTO_BRIGHTNESS, 0); put(Knob.BRIGHTNESS, e.brightness) }
+            if (e.timeoutSec > 0) put(Knob.TIMEOUT, e.timeoutSec)
+        }
+        // Saved as a layer: also restored after a crash, a killed service or a reboot.
+        val p = if (e.presetId.isEmpty()) null else PresetEngine.find(e.presetId)
+        if (p != null) PresetEngine.push(PresetEngine.GAME + pkg, p, extra)
+        else if (extra.isNotEmpty()) PresetEngine.push(PresetEngine.GAME + pkg, "", "Game profile", extra)
         live.value = LiveSession(pkg, System.currentTimeMillis())
         if (e.overlay && Access.OVERLAY.granted()) withContext(Dispatchers.Main) { showOverlay() }
-        if (launched) delay(1500)
     }
 
-    private suspend fun measure(s: LiveSession, tick: Int) {
-        val snap = DeviceInfo.snapshot(false)
+    private var ping = false
+    private var lastPing = 0L
+
+    private suspend fun measure(s: LiveSession) {
+        val b = DeviceInfo.battery()
+        val ram = DeviceInfo.ramUsedPct()
         val new = Frames.sample(s.pkg).filter { frames.add(it) }
         val recent = frames.toList().takeLast(240)
         val st = if (new.isEmpty()) null else Frames.stats(recent.filter { it > recent.last() - 2_000_000_000L })
-        if (new.size > 1 && ftimes.size < 400_000) new.sorted().zipWithNext { a, b -> (b - a) / 1e6f }.filterTo(ftimes) { it in 1f..500f }
+        if (new.size > 1 && ftimes.size < 400_000) new.sorted().zipWithNext { x, y -> (y - x) / 1e6f }.filterTo(ftimes) { it in 1f..500f }
         while (frames.size > 600) frames.remove(frames.first())
-        val ping = if (tick % 5 == 0) withContext(Dispatchers.IO) { NetProbe.rtt() } else s.pingMs
-        if (tick % 5 == 0) ping?.let { pings += it }
-        maxTemp = maxOf(maxTemp, snap.battery.tempC); maxRam = maxOf(maxRam, snap.ramUsedPct)
-        val now = s.copy(fps = st, tempC = snap.battery.tempC, ramPct = snap.ramUsedPct, level = snap.battery.level, pingMs = ping)
+        // Network measurement keeps the radio awake, so only if the user wants it and at most every 30 seconds.
+        val t = SystemClock.elapsedRealtime()
+        val net = if (ping && (lastPing == 0L || t - lastPing > 30_000)) { lastPing = t; withContext(Dispatchers.IO) { NetProbe.rtt() }?.also { pings += it } } else s.pingMs
+        maxTemp = maxOf(maxTemp, b.tempC); maxRam = maxOf(maxRam, ram)
+        val now = s.copy(fps = st, tempC = b.tempC, ramPct = ram, level = b.level, pingMs = net)
         live.value = now
-        withContext(Dispatchers.Main) {
+        if (overlay != null) withContext(Dispatchers.Main) {
             overlay?.text = listOfNotNull(st?.let { "${it.fps} fps · %.1f ms".format(it.avgMs) }, "%.1f °C · %d%%".format(now.tempC, now.level),
-                "RAM ${now.ramPct}%" + (ping?.let { " · %.0f ms net".format(it) } ?: "")).joinToString("\n")
+                "RAM ${now.ramPct}%" + (net?.let { " · %.0f ms net".format(it) } ?: "")).joinToString("\n")
         }
     }
 
-    private suspend fun end() {
-        val s = live.value ?: return
+    /** Runs to the end even if the service is being stopped, so settings always go back. */
+    private suspend fun finish() = withContext(NonCancellable) {
+        val s = live.value ?: return@withContext
         live.value = null
         withContext(Dispatchers.Main) { hideOverlay() }
         val sorted = ftimes.sorted()
@@ -162,7 +205,8 @@ class GameService : Service() {
             low1Fps = if (sorted.size < 60) 0 else (1000 / sorted.takeLast((sorted.size / 100).coerceAtLeast(1)).average()).toInt(),
             p99Ms = if (sorted.size < 60) 0f else sorted[(sorted.size * .99f).toInt().coerceAtMost(sorted.lastIndex)],
             pingMs = if (pings.isEmpty()) 0f else pings.average().toFloat(), maxRamPct = maxRam))
-        if (applied) { PresetEngine.restore(); applied = false }
+        PresetEngine.pop(PresetEngine.GAME + s.pkg)
+        Unit
     }
 
     private fun showOverlay() {
@@ -192,10 +236,15 @@ class GameService : Service() {
     private fun hideOverlay() { overlay?.let { runCatching { getSystemService(WindowManager::class.java).removeView(it) } }; overlay = null }
 
     override fun onDestroy() {
+        runCatching { unregisterReceiver(screen) }
         hideOverlay()
         scope.cancel()
         watching.value = false
-        Core.scope.launch { withContext(NonCancellable) { end() } }
+        Core.scope.launch {
+            finish()
+            // Stopped while the game profile was still being applied: undo that too.
+            if (live.value == null && !watching.value) PresetEngine.layerOwners().filter { it.startsWith(PresetEngine.GAME) }.forEach { PresetEngine.pop(it) }
+        }
         super.onDestroy()
     }
 }

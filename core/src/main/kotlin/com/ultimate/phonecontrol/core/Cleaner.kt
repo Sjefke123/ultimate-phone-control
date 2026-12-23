@@ -6,6 +6,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 import java.nio.file.Files
 import java.security.MessageDigest
@@ -27,7 +29,21 @@ data class ScanResult(val items: Map<Junk, List<JunkItem>>, val byType: Map<Stri
     val safeItems get() = items.filterKeys { it.safe }.values.flatten().distinctBy { it.file }
     val safeBytes get() = safeItems.sumOf { it.size }
 }
-data class DeleteResult(val deleted: Int, val bytes: Long, val failed: List<File>)
+data class DeleteResult(val deleted: Int, val bytes: Long, val failed: List<File>, val gone: List<JunkItem> = emptyList()) {
+    /** Keeps an exact list of what was deleted, so the user can look it up later. */
+    suspend fun save(source: String) {
+        if (deleted == 0 && failed.isEmpty()) return
+        val o = JSONObject().put("items", JSONArray(gone.take(MAX).map { JSONObject().put("p", it.file.path).put("s", it.size).put("d", it.dir) }))
+            .put("failed", JSONArray(failed.take(MAX).map { it.path }))
+        Core.db.dao().add(CleanRow(time = System.currentTimeMillis(), source = source, deleted = deleted, bytes = bytes, failed = failed.size, json = o.toString()))
+    }
+    companion object {
+        const val MAX = 1000
+        fun items(json: String): List<Triple<String, Long, Boolean>> = JSONObject(json).getJSONArray("items").let { a ->
+            List(a.length()) { a.getJSONObject(it) }.map { Triple(it.getString("p"), it.getLong("s"), it.getBoolean("d")) } }
+        fun failed(json: String): List<String> = JSONObject(json).getJSONArray("failed").let { a -> List(a.length()) { a.getString(it) } }
+    }
+}
 
 class Cleaner(private val root: File = Environment.getExternalStorageDirectory(), private val now: Long = System.currentTimeMillis()) {
     private val day = 86_400_000L
@@ -121,7 +137,7 @@ class Cleaner(private val root: File = Environment.getExternalStorageDirectory()
         var n = 0
         var bytes = 0L
         val failed = mutableListOf<File>()
-        val gone = mutableListOf<String>()
+        val gone = mutableListOf<JunkItem>()
         // Deepest folders first, so nested empty folders disappear together.
         for (it in items.distinctBy { it.file }.sortedWith(compareBy<JunkItem> { it.dir }.thenByDescending { it.file.path.length })) {
             currentCoroutineContext().ensureActive()
@@ -131,9 +147,9 @@ class Cleaner(private val root: File = Environment.getExternalStorageDirectory()
                     (if (it.dir) f.isDirectory && f.list()?.isEmpty() == true
                     else f.isFile && f.length() == it.size && f.lastModified() == it.modified) && f.delete()
             }.getOrDefault(false)
-            if (ok) { n++; bytes += it.size; gone += f.path } else failed += f
+            if (ok) { n++; bytes += it.size; gone += it } else failed += f
         }
-        if (gone.isNotEmpty()) runCatching { MediaScannerConnection.scanFile(Core.app, gone.toTypedArray(), null, null) }
-        DeleteResult(n, bytes, failed)
+        if (gone.isNotEmpty()) runCatching { MediaScannerConnection.scanFile(Core.app, gone.map { it.file.path }.toTypedArray(), null, null) }
+        DeleteResult(n, bytes, failed, gone)
     }
 }

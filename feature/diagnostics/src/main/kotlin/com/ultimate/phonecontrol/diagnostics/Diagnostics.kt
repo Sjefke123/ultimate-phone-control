@@ -35,7 +35,7 @@ import java.text.DateFormat
 import java.util.Date
 
 @Composable
-fun DiagnosticsScreen() {
+fun DiagnosticsScreen(gameActive: Boolean = false) {
     val c = LocalContext.current
     val nav = LocalNav.current
     val scope = Core.actions
@@ -43,7 +43,30 @@ fun DiagnosticsScreen() {
     var p by remember { mutableStateOf<Float?>(null) }
     val snap by produceState<Snapshot?>(null) { value = DeviceInfo.snapshot() }
     val prof = DeviceProfiles.current
+    val tick = rememberResumeTick()
+    val gameWanted by Core.prefs.flow(Prefs.GAME_WATCH).collectAsStateWithLifecycle(false)
+    val health by produceState<List<CapResult>?>(null, tick, gameActive, gameWanted) { value = Capabilities.health(gameActive, gameWanted) }
+    var errors by remember(tick) { mutableStateOf(Errors.list()) }
+    fun go(r: CapResult) = nav(if (r.needs == Access.SHELL || r.needs == Access.SECURE) "advanced" else "permissions")
     Page("Diagnostics") {
+        val h = health
+        if (h == null) item { Loading("Checking") } else {
+            val all = h + Access.entries.map { a -> CapResult("Permissions", a.title, if (a.granted()) Cap.WORKS else Cap.NEEDS_ACCESS, if (a.granted()) "Granted" else a.why, a.takeIf { !it.granted() }) }
+            item { NeonCard { Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { Cap.entries.forEach { k -> Column(horizontalAlignment = Alignment.CenterHorizontally) { Title("${all.count { it.cap == k }}", color = capLook(k).second); Text(k.title, color = Neon.dim, style = MaterialTheme.typography.labelMedium) } } } } }
+            all.groupBy { it.group }.forEach { (g, items) -> item { Head(g) }; item { NeonCard { items.forEach { r -> CapRow(r) { go(r) } } } } }
+        }
+        item { Head("Error history") }
+        item {
+            NeonCard {
+                if (errors.isEmpty()) Body("No errors recorded.")
+                else {
+                    val f = remember { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT) }
+                    errors.take(10).forEach { RowItem(it.where, "${f.format(Date(it.time))}. ${it.message}", Icons.Rounded.ErrorOutline, Neon.bad) }
+                    GhostButton("Clear error history", Modifier.fillMaxWidth()) { Errors.clear(); errors = emptyList() }
+                }
+            }
+        }
+        item { Head("Device") }
         item {
             NeonCard(glow = RedMagic.detected) {
                 Title(if (RedMagic.detected) RedMagic.name else "${Build.MANUFACTURER} ${Build.MODEL}")
@@ -70,15 +93,23 @@ fun DiagnosticsScreen() {
                 } } }
             l.groupBy { it.group }.forEach { (g, items) ->
                 item { Head(g) }
-                item { NeonCard { items.forEach { r -> CapRow(r) { nav(if (r.needs == Access.SHELL || r.needs == Access.SECURE) "advanced" else "permissions") } } } }
+                item { NeonCard { items.forEach { r -> CapRow(r) { go(r) } } } }
             }
         }
     }
 }
 
 @Composable
+private fun capLook(c: Cap) = when (c) {
+    Cap.WORKS -> Icons.Rounded.CheckCircle to LocalAccent.current.main
+    Cap.NEEDS_ACCESS -> Icons.Rounded.Lock to Neon.warn
+    Cap.BLOCKED -> Icons.Rounded.Cancel to Neon.bad
+    Cap.MISSING -> Icons.Rounded.RemoveCircleOutline to Neon.dim
+}
+
+@Composable
 private fun CapRow(r: CapResult, go: () -> Unit) {
-    val (i, t) = when (r.cap) { Cap.WORKS -> Icons.Rounded.CheckCircle to LocalAccent.current.main; Cap.NEEDS_ACCESS -> Icons.Rounded.Lock to Neon.warn; Cap.BLOCKED -> Icons.Rounded.Cancel to Neon.bad; Cap.MISSING -> Icons.Rounded.RemoveCircleOutline to Neon.dim }
+    val (i, t) = capLook(r.cap)
     RowItem(r.title, "${r.cap.title}. ${r.detail}", i, t, onClick = if (r.needs != null) go else null)
 }
 
@@ -97,9 +128,9 @@ fun HistoryScreen() {
             val st = Status.entries.find { it.name == t.status } ?: Status.FAILED
             NeonCard {
                 OutcomeRow(Outcome(k?.label ?: t.knob, st, t.detail))
-                KeyValue("From → to", "${t.oldValue?.let { k?.format(it) } ?: "unknown"} → ${k?.format(t.newValue) ?: t.newValue}")
+                if (k != null) KeyValue("From → to", "${t.oldValue?.let { k?.format(it) } ?: "unknown"} → ${k?.format(t.newValue) ?: t.newValue}")
                 KeyValue("Source", t.source); KeyValue("Permission", t.access); KeyValue("Time", f.format(Date(t.time)))
-                if (t.reverted) Body("Reverted") else if (st == Status.DONE && t.oldValue != null) GhostButton("Revert") { scope.launch { out = PresetEngine.revert(t) } }
+                if (t.reverted) Body("Reverted") else if (k != null && st == Status.DONE && t.oldValue != null) GhostButton("Revert") { scope.launch { out = PresetEngine.revert(t) } }
             }
         }
     }

@@ -46,8 +46,12 @@ private object Model {
     }
     fun stop() { job?.cancel() }
     fun delete(items: List<JunkItem>) {
+        if (st.value.deleting) return
         st.update { it.copy(deleting = true) }
-        Core.scope.launch { val d = Cleaner().delete(items); st.update { it.copy(deleting = false) }; scan(d) }
+        Core.scope.launch {
+            try { val d = Cleaner().delete(items); d.save("Cleaner"); st.update { it.copy(deleting = false) }; scan(d) }
+            catch (e: Exception) { Errors.log("Cleaner", e); st.update { it.copy(deleting = false, error = e.message ?: "Deleting failed") } }
+        }
     }
 }
 
@@ -71,12 +75,16 @@ fun CleanerScreen() {
         val safe = st.result?.safeItems?.map { it.file.path }?.toSet().orEmpty()
         val personal = chosen.count { it.file.path !in safe }
         Confirm("Permanently delete ${chosen.size} items?", "This frees ${chosen.sumOf { it.size }.asBytes()} and cannot be undone." +
-            if (personal > 0) "\n\n$personal of these may be personal files." else "", "Delete", true, { ask = false }) { Model.delete(chosen) }
+            if (personal > 0) "\n\n$personal of these may be personal files." else "", "Delete", true, { ask = false }, extra = {
+            Spacer(Modifier.height(8.dp))
+            chosen.sortedByDescending { it.size }.take(8).forEach { Text("${it.file.name} · ${if (it.dir) "empty folder" else it.size.asBytes()}", color = Neon.dim, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.MiddleEllipsis) }
+            if (chosen.size > 8) Body("and ${chosen.size - 8} more, shown in the list behind this window")
+        }) { Model.delete(chosen) }
     }
     Page("Cleaner", back = false) {
         listOf(Access.ALL_FILES).filterNot { it.granted() }.forEach { a -> item { AccessCard(a, tick) } }
         st.done?.let { d ->
-            item { NeonCard(glow = true) { Title("${d.bytes.asBytes()} freed"); Body("${d.deleted} items deleted" + if (d.failed.isEmpty()) "." else ", ${d.failed.size} skipped because they changed or are protected.") } }
+            item { NeonCard(glow = true) { Title("${d.bytes.asBytes()} freed"); Body("${d.deleted} items deleted" + if (d.failed.isEmpty()) "." else ", ${d.failed.size} skipped because they changed or are protected."); GhostButton("See exactly what was deleted", Modifier.fillMaxWidth().padding(top = 8.dp)) { nav("cleanups") } } }
         }
         st.error?.let { item { NeonCard { Body("Scan failed: $it", color = Neon.bad) } } }
         if (st.scanning || st.deleting) item {
@@ -137,10 +145,39 @@ fun CleanerScreen() {
                 RowItem("Caches of all apps", "Android clears them itself; requires Shizuku or root", Icons.Rounded.CleaningServices) {
                     scope.launch { val o = Optimizer.trimCaches(); if (o.status == Status.NEEDS_ACCESS) nav("advanced") else c.toast("${o.label}: ${o.detail}") }
                 }
+                RowItem("Cleanup reports", "Exactly what was deleted and when", Icons.Rounded.History) { nav("cleanups") }
                 RowItem("Largest apps", "View storage per app", Icons.Rounded.Apps) { nav("apps") }
                 RowItem("Storage according to Android", "Official storage screen", Icons.Rounded.Storage) { c.openSettings(android.provider.Settings.ACTION_INTERNAL_STORAGE_SETTINGS) }
             }
         }
+    }
+}
+
+/** Every cleanup with the full list of deleted files. */
+@Composable
+fun CleanupsScreen() {
+    val rows by Core.db.dao().cleanups().collectAsStateWithLifecycle(null)
+    var open by remember { mutableStateOf<Long?>(null) }
+    var ask by remember { mutableStateOf(false) }
+    val f = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
+    if (ask) Confirm("Clear all reports?", "Only the lists are deleted. This does not bring files back.", "Clear", true, { ask = false }) { Core.actions.launch { Core.db.dao().clearCleanups() } }
+    Page("Cleanup reports") {
+        val l = rows ?: return@Page
+        if (l.isEmpty()) item { NeonCard { Body("No cleanups yet. After a cleanup you see here exactly which files were deleted.") } }
+        l.forEach { r ->
+            item(key = r.id) {
+                NeonCard(onClick = { open = if (open == r.id) null else r.id }) {
+                    Title("${r.bytes.asBytes()} freed"); Body("${f.format(Date(r.time))}. ${r.source}")
+                    KeyValue("Deleted", "${r.deleted} items"); if (r.failed > 0) KeyValue("Skipped", "${r.failed}, changed or protected")
+                }
+            }
+            if (open == r.id) {
+                items(DeleteResult.items(r.json)) { (p, s, d) -> Column(Modifier.padding(horizontal = 12.dp)) { Text(p.substringAfterLast('/'), color = Neon.text); Text("${if (d) "Empty folder" else s.asBytes()} · ${p.substringBeforeLast('/')}", color = Neon.dim, style = MaterialTheme.typography.bodySmall) } }
+                items(DeleteResult.failed(r.json)) { p -> Column(Modifier.padding(horizontal = 12.dp)) { Text(p.substringAfterLast('/'), color = Neon.warn); Text("Skipped · ${p.substringBeforeLast('/')}", color = Neon.dim, style = MaterialTheme.typography.bodySmall) } }
+                if (r.deleted > DeleteResult.MAX) item { Body("Only the first ${DeleteResult.MAX} items are listed.") }
+            }
+        }
+        if (l.isNotEmpty()) item { GhostButton("Clear all reports", Modifier.fillMaxWidth(), danger = true) { ask = true } }
     }
 }
 
